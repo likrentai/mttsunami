@@ -1,0 +1,18 @@
+# PF12 Manila Trench tsunami - Python environment
+ipykernel
+requests
+numpy
+pandas
+pyarrow
+scipy
+numba
+matplotlib
+pillow
+geopandas
+shapely
+rasterio
+remotezip
+osmnx
+overturemaps
+fonttools
+brotli
