@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manila Trench tsunami: what if? Scenario study</title>
+<meta name="description" content="A scenario study: simulated Manila Trench tsunamis reaching Hong Kong, Macau, Da Nang and Hoi An at four sea levels, and how the results compare with published research. For learning, not a forecast.">
+<style>
+/* Fonts are stored next to this page (docs/fonts), both under the SIL Open Font License */
+@font-face { font-family: "Bricolage Grotesque"; src: url("fonts/bricolage-grotesque-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Bricolage Grotesque"; src: url("fonts/bricolage-grotesque-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("fonts/newsreader-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("fonts/newsreader-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("fonts/newsreader-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+:root {
+  --ink: #10262f;        /* body text */
+  --muted: #51676f;      /* captions and notes */
+  --head: #14406b;       /* headings: trench blue */
+  --wave: #1d63b8;       /* flooded by the wave, as on the page */
+  --sea: #7a68b5;        /* already under the raised sea, as on the page (a little darker for text) */
+  --quake: #c8431f;      /* the earthquake, as on the page */
+  --blue: #1d63b8;
+  --b0: #b4c0c4;
+  --paper: #ffffff;
+  --rule: #e3e9eb;
+  --sans: "Bricolage Grotesque", "Segoe UI", Helvetica, Arial, sans-serif;
+  --serif: "Newsreader", Georgia, "Times New Roman", serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--serif); font-size: 19px; line-height: 1.65; }
+a { color: var(--head); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 2px; }
+
+/* ---------- Opening ---------- */
+.opening { max-width: 1080px; margin: 0 auto; padding: 56px 24px 24px; display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 48px; align-items: start; }
+.opening h1 { font-family: var(--sans); font-weight: 700; font-size: 3.2rem; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 8px; color: var(--head); }
+.subtitle { font-family: var(--sans); font-weight: 600; font-size: 1.2rem; line-height: 1.3; color: var(--ink); margin: 0 0 20px; }
+.standfirst { font-size: 1.25rem; line-height: 1.5; margin: 0 0 24px; max-width: 34em; }
+.byline { font-family: var(--sans); font-weight: 600; font-size: 0.95rem; color: var(--muted); margin: 0 0 16px; }
+.links { list-style: none; margin: 0; padding: 0; font-family: var(--sans); font-weight: 600; font-size: 0.95rem; }
+.links li { margin: 6px 0; }
+.lead { margin: 0; }
+.lead img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+figcaption { font-size: 0.85rem; line-height: 1.45; color: var(--muted); margin-top: 8px; font-style: italic; }
+
+/* ---------- The margin: the simulated water level off Da Nang, 0 to 8 hours after the earthquake, running down the page ---------- */
+.line { max-width: 1080px; margin: 0 auto; padding: 8px 24px 64px; }
+.line-inner { position: relative; padding-left: 64px; max-width: 800px; margin-left: -64px; }
+.line-inner::before {
+  content: ""; position: absolute; left: 4px; top: 18px; bottom: 30px; width: 28px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 1000' preserveAspectRatio='none'%3E%3Cpolyline points='12.0,0 12.0,6 12.0,13 12.0,19 12.0,25 12.0,32 12.0,38 12.0,44 12.0,51 12.0,57 12.0,63 12.0,69 12.0,76 12.0,82 12.0,88 12.0,95 12.0,101 12.0,107 12.0,114 12.0,120 12.0,126 12.0,133 12.0,139 12.0,145 12.0,152 12.0,158 12.0,164 12.0,171 12.0,177 12.0,183 12.0,189 12.0,196 12.0,202 12.0,208 12.0,215 12.0,221 12.0,227 12.0,234 12.0,240 12.0,246 12.0,253 12.0,259 12.0,265 12.0,272 12.0,278 12.0,284 12.0,291 12.0,297 12.0,303 12.0,309 12.0,316 12.0,322 12.0,328 12.0,335 12.0,341 12.0,347 12.0,354 12.0,360 12.0,366 12.0,373 12.0,379 12.0,385 12.1,392 12.3,398 12.6,404 13.2,411 13.8,417 14.3,423 14.7,429 14.9,436 15.2,442 15.6,448 15.9,455 16.0,461 15.8,467 15.2,474 14.2,480 13.0,486 11.8,493 10.7,499 10.0,505 9.4,512 8.7,518 8.1,524 7.8,531 7.9,537 8.2,543 8.6,549 9.4,556 10.5,562 11.3,568 11.8,575 12.4,581 12.9,587 13.1,594 12.9,600 12.3,606 11.5,613 10.7,619 9.9,625 9.4,632 9.5,638 10.0,644 10.5,651 10.7,657 10.9,663 11.4,669 11.9,676 12.7,682 13.9,688 15.3,695 16.0,701 15.4,707 13.9,714 12.5,720 11.5,726 10.1,733 8.5,739 7.5,745 7.5,752 7.7,758 7.6,764 7.8,771 9.3,777 11.5,783 13.7,789 15.8,796 18.5,802 21.1,808 22.4,815 22.2,821 21.1,827 19.5,834 17.5,840 15.0,846 12.3,853 9.9,859 7.7,865 5.8,872 4.5,878 4.2,884 4.9,891 5.7,897 6.7,903 8.2,909 10.2,916 11.8,922 12.8,928 13.4,935 13.9,941 13.9,947 13.3,954 12.7,960 12.3,966 12.1,973 11.9,979 12.3,985 13.3,992 13.9,998' fill='none' stroke='%231d63b8' stroke-opacity='0.45' stroke-width='1.6' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center top / 100% 100% no-repeat;
+}
+section { position: relative; margin-top: 48px; }
+h2 { font-family: var(--sans); font-weight: 700; font-size: 1.6rem; line-height: 1.2; color: var(--head); margin: 0 0 12px; }
+h2::before { /* the epicentre, with one ripple */
+  content: ""; position: absolute; left: -53px; top: 7px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--quake); border: 0; width: 8px; height: 8px; left: -50px; top: 10px; box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4px var(--quake), 0 0 0 7px var(--paper);
+}
+h3 { font-family: var(--sans); font-weight: 600; font-size: 1.15rem; line-height: 1.3; margin: 32px 0 6px; position: relative; color: var(--ink); }
+h3::before { /* a drop for each finding */
+  content: ""; position: absolute; left: -50px; top: 8px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--wave); box-shadow: 0 0 0 3px var(--paper);
+}
+p { margin: 0 0 14px; max-width: 40em; }
+.figure-line { font-family: var(--sans); margin: 4px 0 10px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.figure-line b { font-weight: 700; font-size: 2rem; line-height: 1; color: var(--head); }
+.figure-line.blue b { color: var(--blue); }
+.figure-line b .and { font-size: inherit; color: var(--muted); font-weight: 600; }
+.figure-line b .c-wave { color: var(--wave); } .figure-line b .c-sea { color: var(--sea); }
+.figure-line > span { font-weight: 600; font-size: 0.95rem; color: var(--muted); }
+ul.plain { margin: 0 0 14px; padding-left: 1.1em; max-width: 40em; }
+ul.plain li { margin: 6px 0; }
+.wide { margin: 18px 0 8px; }
+.wide img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+.wide.chart a { display: block; cursor: zoom-in; }
+table { border-collapse: collapse; font-family: var(--sans); font-size: 0.92rem; margin: 8px 0 16px; }
+th, td { text-align: left; padding: 6px 18px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); }
+td.num, th.num { text-align: right; }
+.table-wrap { overflow-x: auto; max-width: 100%; }
+table.compare td:first-child { font-weight: 600; }
+table.compare td:last-child { font-weight: 600; min-width: 8.5em; }
+td.ok { color: #1f6b4f; } td.part { color: #7a5a10; } td.no { color: #a8361a; }
+ul.refs { font-size: 0.92em; }
+.takeaway { border-left: 4px solid var(--head); padding: 10px 0 10px 16px; background: #eef3f8; max-width: 40em; }
+.takeaway b { font-family: var(--sans); color: var(--head); }
+.note { border-left: 4px solid var(--b0); padding: 8px 0 8px 16px; background: #f3f6f7; max-width: 40em; font-size: 0.95em; }
+.note b { font-family: var(--sans); }
+.terminus { max-width: none; margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 0.9rem; color: var(--muted); }
+
+/* ---------- Chart pop-out: a click opens the chart over the page, a click or Esc closes it ---------- */
+#zoom { position: fixed; inset: 0; z-index: 50; background: rgba(20, 24, 32, 0.82); display: none; align-items: center; justify-content: center; padding: 24px; cursor: zoom-out; }
+#zoom.on { display: flex; }
+#zoom img { max-width: 100%; max-height: 100%; background: #fff; border-radius: 4px; box-shadow: 0 6px 30px rgba(0,0,0,0.5); }
+#zoom .close { position: absolute; top: 14px; right: 18px; font-family: var(--sans); font-weight: 600; font-size: 0.95rem; color: #fff; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.5); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 900px) {
+  .opening { grid-template-columns: 1fr; gap: 28px; padding-top: 32px; }
+  .opening h1 { font-size: 2.4rem; }
+  .lead { max-width: 520px; }
+  .line-inner { margin-left: 0; }
+}
+@media (max-width: 560px) {
+  body { font-size: 17px; }
+  .opening, .line { padding-left: 16px; padding-right: 16px; }
+  .line-inner { padding-left: 36px; }
+  .line-inner::before { left: 0; width: 18px; background-size: 18px 90px; }
+  h2::before { left: -30px; }
+  h3::before { left: -28px; }
+  table { font-size: 0.85rem; }
+  th, td { padding-right: 10px; }
+}
+
+/* ---------- PDF and printing ---------- */
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+@media print {
+  #zoom { display: none !important; }
+  body { font-size: 10pt; line-height: 1.4; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  a { color: var(--ink); text-decoration: none; }
+  .opening { grid-template-columns: minmax(0, 1fr) 78mm; gap: 8mm; padding: 0 0 4mm; max-width: none; }
+  .opening h1 { font-size: 24pt; margin-bottom: 1mm; }
+  .subtitle { font-size: 12pt; margin-bottom: 3mm; }
+  .standfirst { font-size: 11.5pt; margin-bottom: 3mm; }
+  .web-link { display: none; }
+  .line { padding: 0; max-width: none; }
+  .line-inner { max-width: none; margin-left: 0; }
+  section { margin-top: 2.5mm; }
+  p, ul.plain li { orphans: 3; widows: 3; }
+  p { margin-bottom: 2mm; }
+  h2 { font-size: 15pt; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin-top: 4mm; break-after: avoid; }
+  .figure-line { break-inside: avoid; }
+  .figure-line b { font-size: 17pt; }
+  .figure-line > span { font-size: 9pt; }
+  .wide { margin: 2mm 0 2mm; break-inside: avoid; }
+  .wide img { max-height: 62mm; width: auto; max-width: 100%; }
+  .wide.chart img { max-height: 56mm; }
+  figcaption { font-size: 8pt; margin-top: 1mm; }
+  .takeaway, .note { padding: 2mm 0 2mm 4mm; }
+  table { break-inside: avoid; font-size: 8pt; margin: 1mm 0 2mm; }
+  table.list { break-inside: auto; }
+  tr { break-inside: avoid; }
+  tr:first-child { break-after: avoid; }
+  .table-wrap { overflow: visible; }
+  th, td { padding: 0.6mm 4mm 0.6mm 0; }
+  ul.plain li { margin: 1mm 0; }
+  .terminus { margin-top: 1.5mm; padding-top: 1mm; font-size: 7.5pt; line-height: 1.25; }
+  .links a[href^="http"]::after { content: " (" attr(href) ")"; font-weight: 400; color: var(--muted); }
+}
+</style>
+</head>
+<body>
+
+<header class="opening">
+  <div>
+    <h1>Manila Trench tsunami: what if?</h1>
+    <p class="subtitle">A scenario study of four coastal cities and a higher sea</p>
+    <p class="standfirst">What would a giant earthquake west of the Philippines do to Hong Kong, Macau, Da Nang and Hoi An, today and with a higher sea? In these simulations half a metre of sea level rise nearly doubles the land a magnitude 9.0 tsunami floods in Macau. In central Vietnam the worst comes hours after the first wave. And in Hoi An the higher sea itself ends up covering more land than the tsunami.</p>
+    <p class="byline">Lik Ren Tai, December 2026</p>
+    <ul class="links">
+      <li><a href="index.html">Open the simulation</a></li>
+      <li class="web-link"><a href="scenario-study.pdf">Download this scenario study as a PDF</a></li>
+    </ul>
+  </div>
+  <figure class="lead">
+    <img src="images/lead.jpg" width="1280" height="720" alt="The South China Sea in 3D, looking north. A red line marks the Manila Trench west of Luzon. A curved wave front has crossed the deep basin and is reaching the shelf off southern China and Vietnam. Labels give the time left until the wave arrives: Hong Kong 1 h 19 min, Hoi An 1 h 22 min, Da Nang 1 h 24 min, Macau 1 h 52 min">
+    <figcaption>The simulated wave 1 h 45 min after a magnitude 9.0 earthquake along the Manila Trench (red). Wave heights are drawn 30,000 times too high; in the open sea the real wave would be about a metre.</figcaption>
+  </figure>
+</header>
+
+<main class="line">
+<div class="line-inner">
+
+<section>
+  <p class="note"><b>A what-if, not a forecast.</b> The earthquakes are invented and the model is simplified. This is for learning and curiosity. It is not a hazard map and must not be used for decisions about safety, property or insurance. In a real emergency, follow your local authorities.</p>
+</section>
+
+<section>
+  <h2>The question</h2>
+  <p>West of Luzon, one plate slides under another along the Manila Trench. The strongest earthquake recorded there in the past century was a magnitude 7.6 in 1934. Whether the trench could produce something far larger is still debated among scientists. If it did, the tsunami would have open water all the way to southern China and Vietnam.</p>
+  <p>This project does not look back at past data. It asks what if: choose an earthquake, choose a sea level, and follow the water. Ten earthquakes (magnitude 8.0, 8.5 and 8.8 in the north, middle and south of the trench, and a 9.0 along all of it) were simulated across the South China Sea, then brought ashore in four cities at four sea levels: today, and 0.5, 1 and 2 m higher. For scale, the Intergovernmental Panel on Climate Change (IPCC) estimates a rise of roughly 0.3 to 1 m by 2100, so 2 m lies well beyond that range.</p>
+</section>
+
+<section>
+  <h2>What the simulations show</h2>
+  <p>All figures below are for the magnitude 9.0 earthquake, the largest one simulated. Each city is a window of 35 to 66 km² of land.</p>
+
+  <h3>1. Sea level rise matters on land, not at sea</h3>
+  <div class="figure-line"><b><span class="c-wave">1.9 times</span></b><span>as much land flooded in the Macau window with the sea 0.5 m higher, and 3.9 times with 1 m: the same earthquake, 0.78, 1.45 and 3.02 km²</span></div>
+  <p>Out at sea, a metre of extra water changes almost nothing. The wave arrives 1 to 3 minutes earlier and is within about 5% of the same height. On land it changes a great deal, because the wave starts from a higher step and more streets lie below its reach. In Macau 2 m of rise makes the flooded area eleven times as large (8.52 km²). Hong Kong's harbour front, mostly built up above 3 m, holds out longest: its flooded area only doubles with 1 m, from 0.25 to 0.51 km².</p>
+  <figure class="wide chart">
+    <a href="images/sealevel.png" title="Enlarge the chart"><img src="images/sealevel.png" width="1904" height="663" alt="Stacked bars for four cities at today's sea level, +0.5, +1 and +2 m: share of the land flooded by the wave or already under the raised sea. Macau 1.5, 3.5, 7.3 and 22%. Hong Kong 0.7, 1.3, 2.1 and 7.0%. Da Nang 2.4, 5.5, 12 and 25%. Hoi An 9.8, 28, 44 and 66%, of which the raised sea alone covers 0, 11, 31 and 57%"></a>
+    <figcaption>Share of the land in each window under water, magnitude 9.0. Purple is land the higher sea covers before any earthquake, if nothing protects it. <span class="web-link">Click a chart to enlarge it; click again or press Esc to close.</span></figcaption>
+  </figure>
+
+  <h3>2. In Hoi An the sea itself becomes the bigger threat</h3>
+  <div class="figure-line"><b><span class="c-sea">31%</span></b><span>of the land in the Hoi An window lies under the sea at +1 m, before any wave; at +2 m it is 57%</span></div>
+  <p>Hoi An is by far the lowest of the four: more than half of the land in its window lies 3 m or less above the zero level of the height data. At today's sea level the tsunami floods 4.66 km² there, more than in the other three windows together. At +1 m the wave floods 5.96 km², but the raised sea has already taken 14.72 km². At +2 m the wave floods less land than today, only because so little low land is left for it. The model has no dykes, gates or other protection, so this shows what would need protecting, not what will be lost.</p>
+  <figure class="wide shot">
+    <img src="images/hoian.jpg" width="1280" height="720" alt="Hoi An from above with the sea 1 m higher, 6 h 51 min after the earthquake. Blue water covers the low fields and villages of Cam Thanh and the river islands, while the built-up strip of the town stands mostly dry">
+    <figcaption>Hoi An with the sea 1 m higher, about seven hours after the earthquake. Blue is water on what is land today, most of it there before the wave.</figcaption>
+  </figure>
+
+  <h3>3. The first wave is not the worst one in Vietnam</h3>
+  <div class="figure-line"><b><span class="c-wave">6.7 hours</span></b><span>after the earthquake the most land is under water in Da Nang; the first water came ashore after 3.4 hours</span></div>
+  <p>In Macau and Hong Kong the flooding peaks early, a little over four hours after the earthquake, within an hour of the first water on land. In Da Nang the largest flood comes more than three hours after the first, and puts twice as much land under water. At My Khe beach the first wave lifts the sea by 2.0 m; the one at 6.5 hours by 4.3 m. In Hoi An the water is still rising when the simulation stops at eight hours, so its flooded area is a minimum.</p>
+  <p>The coarser model of the open sea shows the same late wave off both Vietnamese cities, so it does not come from the city models. Waves reflected between the coasts, or trapped on the shelf, are a likely cause, but that was not tested here. We found no published study that confirms or contradicts it. The practical point is well known from real tsunamis: the first wave passing does not mean the danger is over.</p>
+  <figure class="wide chart">
+    <a href="images/timing.png" title="Enlarge the chart"><img src="images/timing.png" width="1904" height="578" alt="Four charts of land under water from 3 to 8 hours after the earthquake. Macau peaks at 4.2 hours with 0.35 square kilometres, Hong Kong at 4.4 hours with 0.21, Da Nang has smaller peaks at 4 and 4.8 hours and its largest at 6.7 hours with 0.91, Hoi An has a first peak of 1.8 near 3.9 hours, a second of 3.0 at 6.5 hours, and is still rising at 8 hours with 3.25"></a>
+    <figcaption>Land under water at the same moment, magnitude 9.0, today's sea level. The scales differ. The totals in finding 1 are larger, because water leaves some places before it reaches others.</figcaption>
+  </figure>
+  <figure class="wide shot">
+    <img src="images/danang.jpg" width="1280" height="720" alt="Da Nang in 3D, looking north-west along the beach. Deep blue water fills the streets of Tho Quang in the north-east corner of the city and a thin strip along the beach; the rest of the city is dry">
+    <figcaption>Da Nang 6 h 40 min after the earthquake, today's sea level. The water is deepest in the north-east corner, around Tho Quang, at up to 4.8 m. The foam is drawn for effect.</figcaption>
+  </figure>
+
+  <h3>4. The same tsunami arrives differently</h3>
+  <div class="figure-line"><b><span class="c-wave">46 cm</span> <span class="and">against</span> <span class="c-wave">5 cm</span></b><span>per minute: the fastest rise of the sea off Coloane, and in the middle of Victoria Harbour</span></div>
+  <p>On the open coast south of Macau the sea climbs 2.7 m in about ten minutes, close to the wall of water people imagine. Inside Victoria Harbour the same tsunami looks more like a strange, fast tide: the water creeps up by 0.9 m over about 45 minutes, then drains over more than an hour. A slow rise can still flood, but it leaves a very different impression of what is happening.</p>
+  <figure class="wide chart">
+    <a href="images/arrival.png" title="Enlarge the chart"><img src="images/arrival.png" width="1904" height="595" alt="Two charts of the sea level from 3 to 8 hours after the earthquake. Off Coloane the sea jumps from normal to 2.7 m at 4.1 hours, falls to 1.1 m below normal near 5 hours and then swings by up to a metre. In Victoria Harbour it rises gently to 0.9 m at about 4.3 hours and returns to normal by about 5.5 hours"></a>
+    <figcaption>Sea level against normal at one point off the east side of Coloane and one in the middle of Victoria Harbour. The rate of rise is measured over five minutes.</figcaption>
+  </figure>
+
+  <p class="takeaway"><b>The takeaway.</b> A higher sea does not make the tsunami itself bigger. It makes the land easier to reach. For the same earthquake, 1 m of rise means about four times the flooded area in Macau, and in Hoi An the sea alone does more than the wave. Where the ground is this low, planning for sea level rise and planning for tsunamis are the same problem.</p>
+</section>
+
+<section>
+  <h2>How does it compare with published research?</h2>
+  <p>A simulation built for curiosity should be held against the work of specialists. The timing and the patterns agree well. The size of the flood is where studies part ways, including from each other.</p>
+  <div class="table-wrap"><table class="list compare">
+    <tr><th>What</th><th>This study</th><th>Published</th><th>Verdict</th></tr>
+    <tr><td>First wave reaches Hong Kong and Macau</td><td>3.1 h and 3.6 h</td><td>Some 3 hours for Hong Kong (Hong Kong Observatory); more than 3 hours for Macau (Li et al. 2018)</td><td class="ok">Agrees</td></tr>
+    <tr><td>Magnitude 8.0 to 8.5, Macau, today</td><td>0.1% to 0.5% of the land flooded</td><td>Very limited up to about magnitude 8.6 (Li et al. 2018)</td><td class="ok">Agrees</td></tr>
+    <tr><td>Largest wave in Macau and Hong Kong</td><td>The first group of waves</td><td>The leading wave, called "maximum first" (Wang and Liu 2021)</td><td class="ok">Agrees</td></tr>
+    <tr><td>Higher sea, Macau</td><td>One magnitude 9.0 floods 1.9 times as much land at +0.5 m and 3.9 times at +1 m</td><td>Flooding becomes 1.2 to 2.4 times as frequent at +0.5 m and 1.5 to 4.7 times at +1 m (Li et al. 2018)</td><td class="part">Same direction, different measure</td></tr>
+    <tr><td>Magnitude 9.0, Macau, today</td><td>0.6 km² of Macau's land</td><td>0.7 km² (Wang and Liu 2021); more than 2 m of water over much of the city (Li et al. 2018); more than 1 m on the outlying islands (Zhu et al. 2024)</td><td class="part">Agrees with one, far below the others</td></tr>
+    <tr><td>Magnitude 9.0, Hong Kong, today</td><td>0.25 km² in the harbour window</td><td>1.9 km² around Kai Tak, an area only partly the same (Wang and Liu 2021); widespread flooding over 1 m around Victoria Harbour (Zhu et al. 2024)</td><td class="no">Far below</td></tr>
+    <tr><td>Da Nang, very large earthquake</td><td>Sea up to 5.0 m at magnitude 9.0</td><td>Up to 14 m at magnitude 9.3 (Nguyen Hong Phuong 2013)</td><td class="part">Not directly comparable: 9.3 releases about 2.8 times the energy</td></tr>
+  </table></div>
+
+  <h3>The flooded area: studies differ more than tenfold</h3>
+  <div class="figure-line"><b><span class="c-wave">0.6</span> <span class="and">against</span> 0.7 km²</b><span>of Macau flooded by a magnitude 9 at today's mean sea level: this study, and Wang and Liu (2021)</span></div>
+  <p>Wang and Liu start from ordinary mean sea level, as here, and find almost the same small flood. Their earthquake lifts the sea floor about three times as high as ours, though, so part of the match may be luck. Li et al. start from high water and simulate many uneven earthquakes, using nautical charts and a detailed ground survey, and put much of Macau under more than 2 m.</p>
+  <p>To see what drives such a gap, we changed one assumption at a time. Each change alone at most triples the flood in Macau. Together they multiply: the flooded share of the window goes from 1.5% to 19.3%. None of these choices is simply wrong. A tsunami can come at high tide or low tide, and both sea floor friction values are in use.</p>
+  <figure class="wide chart">
+    <a href="images/literature.png" title="Enlarge the chart"><img src="images/literature.png" width="1904" height="629" alt="Bars of the share of land flooded in the Macau window for a magnitude 9.0 at today's sea level under different assumptions: this study 1.5%, no buildings 1.5%, uneven slip 2.0%, deeper water near the shore 2.7%, high tide 3.7%, smoother sea floor 4.6%, all of them together 19.3%"></a>
+    <figcaption>Blue is the model used in this study. Each grey bar changes one assumption; the last one changes all five.</figcaption>
+  </figure>
+
+  <h3>Where the sea stands</h3>
+  <p>One detail matters for every number on this page. Satellite ground heights count from the geoid, a calculated surface that stands in for sea level. The real sea stands about 0.65 m above it at Hong Kong and Macau, and about 0.9 m at Da Nang and Hoi An. All simulations here include that difference. Many studies leave it out: Seeger and Minderhoud (2026, Nature) found that more than 90% of the 385 coastal studies they reviewed took sea level from such a model instead of from measurements, which makes land look higher and safer than it is.</p>
+  <p class="takeaway"><b>How to read the areas.</b> Treat them as the low end of a wide range. Compare them with each other (one sea level with another, one city with another) rather than with reality.</p>
+</section>
+
+<section>
+  <h2>The simulation page</h2>
+  <p>The page opens on the South China Sea. Three sliders set the magnitude, the part of the trench that breaks and the sea level. The wave then crosses the real sea floor, slowing and growing on the shallow shelf, and each city label counts down to its arrival.</p>
+  <ul class="plain">
+    <li><b>Four cities in 3D.</b> The view flies into Hong Kong, Macau, Da Nang or Hoi An, where the water runs between buildings at true scale.</li>
+    <li><b>Same earthquake, four sea levels.</b> A small chart always shows the flood of the chosen earthquake at all four sea levels.</li>
+    <li><b>Go to the flooded streets.</b> One button finds the most built-up flooded place and plays the moment the water arrives.</li>
+    <li><b>What is drawn for effect.</b> Foam, spray and the way water parts around buildings follow the modelled water but are not simulated. In the sea view waves are drawn thousands of times too high; a menu shows their real height, which is almost nothing.</li>
+  </ul>
+  <p>Nothing is calculated in the browser: all runs were done beforehand, and the page plays them back.</p>
+</section>
+
+<section>
+  <h2>How the model works</h2>
+  <ul class="plain">
+    <li><b>The earthquake.</b> Rupture sizes follow published averages for subduction earthquakes. A magnitude 9.0 breaks all 607 km of the trench in the model and lifts the sea floor by up to 4.6 m.</li>
+    <li><b>The open sea.</b> A linear shallow-water model on a grid of about 4 km carries the wave for eight hours. Over 4,000 m of water it moves at about 700 km/h.</li>
+    <li><b>The cities.</b> A nonlinear model steps down from 240 m to 30 m cells and lets the water run over dry land. Buildings slow it through friction. 80 runs cover ten earthquakes, four sea levels and two stretches of coast.</li>
+    <li><b>What counts as flooded.</b> Land that was dry before the wave and gets more than 10 cm of water at any time in the eight hours.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>The data</h2>
+  <div class="table-wrap"><table class="list">
+    <tr><th>What</th><th>Source</th><th>Used for</th></tr>
+    <tr><td>Sea floor</td><td>Global Multi-Resolution Topography (GMRT)</td><td>The wave at sea and near the coast</td></tr>
+    <tr><td>Trench line</td><td>PB2002 plate boundaries (Bird 2003)</td><td>Where the earthquakes break</td></tr>
+    <tr><td>Rupture sizes; sea floor uplift</td><td>Strasser et al. (2010); Okada (1985)</td><td>The earthquakes</td></tr>
+    <tr><td>Bare ground, about 30 m</td><td>DeltaDTM (Pronk et al. 2024)</td><td>Where water can run on land</td></tr>
+    <tr><td>Building footprints and heights</td><td>Overture Maps Foundation, including OpenStreetMap</td><td>Friction on land, and the 3D cities</td></tr>
+    <tr><td>Missing building heights</td><td>GHS-BUILT-H 2018 (Joint Research Centre)</td><td>The 3D cities only</td></tr>
+    <tr><td>Friction classes</td><td>Kotani et al. (1998)</td><td>How much buildings slow the water</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>Nine notebooks</h2>
+  <div class="table-wrap"><table class="list">
+    <tr><th>Notebook</th><th>What it does</th></tr>
+    <tr><td>00feasibilitycheck</td><td>Tests the idea: sea floor, trench line, one quick magnitude 9.0 wave, and what is known of Macau's ground and buildings.</td></tr>
+    <tr><td>01oceanscenarios</td><td>Builds the ten earthquakes and runs them across the South China Sea.</td></tr>
+    <tr><td>02citydata</td><td>Gathers fine sea floor, bare ground and buildings for the four cities.</td></tr>
+    <tr><td>03buildingheights</td><td>Fills missing building heights and flags the estimates.</td></tr>
+    <tr><td>04cityflood</td><td>Brings the waves ashore at four sea levels.</td></tr>
+    <tr><td>05webdata</td><td>Packs the results into small files for the page.</td></tr>
+    <tr><td>06seamap</td><td>Draws the sea floor and coast for the sea view.</td></tr>
+    <tr><td>07literaturecheck</td><td>Changes one assumption at a time to explain the gap to published studies.</td></tr>
+    <tr><td>08scenariostudy</td><td>Draws the charts in this scenario study.</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>Limits</h2>
+  <ul class="plain">
+    <li><b>Smooth earthquakes.</b> The sea floor slips evenly along the whole rupture. Real earthquakes slip unevenly, which can make waves much higher in places.</li>
+    <li><b>No tide, no storm, no walls.</b> The sea stands at its mean level, and sea walls, dykes and drains narrower than 30 m are missing.</li>
+    <li><b>Shallow water around the Macau Peninsula is a guess.</b> No open depth data was found there, so nearly all of it is set to 2 m deep. The wave fades from 2.7 m south of Coloane to 0.7 m around the Peninsula, and that part of the result is weak.</li>
+    <li><b>The zero level is uncertain by about 0.2 m,</b> and the ground heights by about 0.4 m.</li>
+    <li><b>Eight hours only.</b> In Hoi An the flood is still growing when the run ends.</li>
+    <li><b>The Macau window is not all Macau.</b> It includes a strip of Hengqin and Zhuhai. Of the 0.78 km² flooded today, about 0.6 km² is in Macau.</li>
+    <li><b>Building heights are partly estimated.</b> In Da Nang and Hoi An more than 99% are. This affects the picture, not the flood.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Where this could be useful</h2>
+  <ul class="plain">
+    <li><b>Teaching:</b> the difference between a tsunami at sea and on land, and why the first wave may not be the last or the largest.</li>
+    <li><b>Sea level rise:</b> a way to show that a small rise changes rare events as well as everyday tides.</li>
+    <li><b>Reading model results:</b> an example of how far careful studies of the same event can differ, and why assumptions belong next to the numbers.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>References</h2>
+  <ul class="plain refs">
+    <li>Hong Kong Observatory. <a href="https://www.hko.gov.hk/en/gts/equake/risk_assessment_of_SCS_tsunami_potential_impact_hk.htm">Risk assessment of South China Sea tsunami sources with potential impact on Hong Kong</a>.</li>
+    <li>Li, L., Switzer, A. D., Wang, Y., Chan, C.-H., Qiu, Q., Weiss, R. (2018). A modest 0.5-m rise in sea level will double the tsunami hazard in Macau. Science Advances 4(8). <a href="https://doi.org/10.1126/sciadv.aat1180">doi 10.1126/sciadv.aat1180</a></li>
+    <li>Nguyen Hong Phuong (2013). Simulation of a worst case tsunami scenario from the Manila Trench to Vietnam. Joint Symposium on Seismic Hazard Assessment, Sendai (slides).</li>
+    <li>Seeger, K., Minderhoud, P. S. J. (2026). Sea level much higher than assumed in most coastal hazard assessments. Nature. <a href="https://doi.org/10.1038/s41586-026-10196-1">doi 10.1038/s41586-026-10196-1</a></li>
+    <li>Wang, J., Liu, P. L.-F. (2021). Numerical study on impacts of a concurrent storm-tide-tsunami event in Macau and Hong Kong. Coastal Engineering 170, 104000. <a href="https://doi.org/10.1016/j.coastaleng.2021.104000">doi 10.1016/j.coastaleng.2021.104000</a></li>
+    <li>Zhu, Y., An, C., Yu, H., Zhang, W., Chen, X. (2024). High-resolution tsunami hazard assessment for the Guangdong-Hong Kong-Macao Greater Bay Area based on a non-hydrostatic tsunami model. Science China Earth Sciences 67(7), 2326 to 2351. <a href="https://doi.org/10.1007/s11430-023-1300-9">doi 10.1007/s11430-023-1300-9</a></li>
+  </ul>
+</section>
+
+<section>
+  <h2>About</h2>
+  <p>Lik Ren Tai applies data science in two fields: environmental science and railway systems. This project was built with Python (NumPy, Numba, pandas, GeoPandas, Rasterio, matplotlib) and deck.gl for the 3D page.</p>
+  <p>The line down the margin is the simulated water level off Da Nang, from the earthquake at the top to eight hours later at the bottom.</p>
+  <p class="terminus">Sea floor: GMRT (Ryan et al. 2009). Ground: DeltaDTM (Pronk et al. 2024, CC BY 4.0). Buildings: Overture Maps Foundation (ODbL, includes OpenStreetMap). Building heights where not mapped: GHS-BUILT-H 2018 (Joint Research Centre, Pesaresi and Politis 2023). Trench: PB2002 (Bird 2003). IPCC range as quoted by Nature Asia, March 2026. This is an independent project, not affiliated with or endorsed by any of the sources. It is a set of what-if simulations for learning, not a forecast, a hazard map or safety advice.</p>
+</section>
+
+</div>
+</main>
+<div id="zoom" role="dialog" aria-label="Enlarged chart"><button class="close" type="button">Close</button><img alt=""></div>
+<script>
+(function () {
+  const box = document.getElementById("zoom");
+  const big = box.querySelector("img");
+  function close() { box.classList.remove("on"); big.removeAttribute("src"); }
+  document.querySelectorAll(".wide.chart a").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      e.preventDefault();
+      big.src = a.getAttribute("href");
+      big.alt = a.querySelector("img").alt;
+      box.classList.add("on");
+    });
+  });
+  box.addEventListener("click", close);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+})();
+</script>
+</body>
+</html>

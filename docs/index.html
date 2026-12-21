@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Manila Trench tsunami: what if?</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Set an earthquake on the Manila Trench and a sea level, then watch the wave cross the South China Sea and reach four cities. A what-if for learning, not a forecast.">
+<script src="https://unpkg.com/deck.gl@9.4.1/dist.min.js"></script>
+<style>
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 600; src: url(fonts/bricolage-grotesque-latin-600-normal.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: "Bricolage Grotesque"; font-weight: 700; src: url(fonts/bricolage-grotesque-latin-700-normal.woff2) format("woff2"); font-display: swap; }
+  :root { --ink: #10262f; --muted: #51676f; --line: #cfdadd; --paper: rgba(250, 252, 252, 0.95); --quake: #c8431f; --sea: #0f6a80; --wet: #1d63b8;
+          --head: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1f2a; font: 13px/1.45 "Segoe UI", system-ui, Helvetica, Arial, sans-serif; color: var(--ink); }
+  #map { position: absolute; inset: 0; }
+  #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .panel { position: absolute; z-index: 3; background: var(--paper); border-radius: 8px; box-shadow: 0 2px 16px rgba(0, 20, 30, 0.28); }
+  #left { top: 12px; left: 12px; width: 312px; max-height: calc(100% - 24px); overflow-y: auto; padding: 14px 16px 12px; }
+  #right { top: 12px; right: 12px; width: 296px; max-height: calc(100% - 130px); overflow-y: auto; padding: 12px 16px; }
+  #bar { bottom: 12px; left: 336px; right: 12px; padding: 8px 14px 6px; display: grid; grid-template-columns: auto auto 1fr auto; gap: 4px 14px; align-items: center; }
+  h1 { font: 700 21px/1.12 var(--head); margin: 0 0 4px; letter-spacing: -0.2px; }
+  h2 { font: 600 15px/1.2 var(--head); margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 10px; }
+  .small { font-size: 12px; color: var(--muted); }
+  .ctl { border-top: 1px solid var(--line); padding: 9px 0 8px; }
+  .ctl .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .ctl label { font-weight: 600; }
+  .ctl output { font: 700 16px var(--head); color: var(--quake); }
+  #cSlr output { color: var(--wet); }
+  input[type=range] { width: 100%; margin: 6px 0 0; accent-color: var(--quake); display: block; }
+  #cSlr input { accent-color: var(--wet); }
+  #bar input[type=range] { accent-color: var(--sea); margin: 0; }
+  .ticks { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); padding: 0 1px; }
+  button, select { font: inherit; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); padding: 5px 10px; cursor: pointer; }
+  button:hover { border-color: var(--sea); }
+  button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--sea); outline-offset: 2px; }
+  button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  #go { width: 100%; background: var(--quake); border-color: var(--quake); color: #fff; font: 600 15px var(--head); padding: 9px; margin: 2px 0 10px; }
+  #go:hover { background: #ae3716; }
+  .views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .views button:first-child { grid-column: 1 / 3; }
+  #clock { font: 700 22px var(--head); font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 146px; }
+  #say { grid-column: 1 / 5; color: var(--muted); font-size: 12.5px; min-height: 18px; }
+  #graph { width: 100%; height: 34px; display: block; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-weight: 600; font-size: 12px; color: var(--muted); text-align: right; padding: 0 0 4px; vertical-align: bottom; line-height: 1.2; }
+  th:first-child, td:first-child { text-align: left; }
+  td { padding: 3px 0; text-align: right; font-variant-numeric: tabular-nums; border-top: 1px solid #e4ebed; }
+  td button { padding: 0; border: 0; background: none; color: var(--sea); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  tr.later td { color: #8fa0a6; } tr.later td:first-child { color: inherit; }
+  .key { font: 700 26px/1.05 var(--head); color: var(--wet); }
+  .bars { margin: 6px 0 4px; display: grid; grid-template-columns: 46px 1fr 62px; gap: 5px 8px; align-items: center; }
+  .bars .b { height: 13px; display: flex; gap: 2px; }
+  .bars .b i { display: block; height: 100%; border-radius: 0 3px 3px 0; }
+  .bars .n { text-align: right; font-variant-numeric: tabular-nums; }
+  .bars .cur { font-weight: 700; }
+  .lg { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .lg i { width: 14px; height: 10px; border-radius: 2px; flex: none; }
+  .ramp { width: 100%; height: 10px; border-radius: 3px; margin-top: 8px; }
+  .rl { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+  .row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+  .sec { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 9px; }
+  .lab { position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: nowrap; font: 600 12.5px/1.2 "Segoe UI", system-ui, sans-serif; color: #fff; text-shadow: 0 0 3px #04141c, 0 0 5px #04141c, 0 0 2px #04141c; }
+  .lab.sea { font-style: italic; font-weight: 400; color: #cfe9ee; }
+  .lab.city { pointer-events: auto; background: rgba(250, 252, 252, 0.95); color: var(--ink); text-shadow: none; border-radius: 6px; padding: 3px 8px; border: 0; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); text-align: left; }
+  .lab.city.hit { background: var(--quake); color: #fff; }
+  .lab.city span { display: block; font-weight: 400; font-size: 11.5px; }
+  .lab.city::after { content: ""; position: absolute; left: 14px; bottom: -7px; border: 5px solid transparent; border-bottom: 0; border-top: 7px solid rgba(250, 252, 252, 0.95); }
+  .lab.city.hit::after { border-top-color: var(--quake); }
+  .lab.quake { color: #ffd9cc; }
+  body.incity .lab { color: #10262f; text-shadow: 0 0 3px #fff, 0 0 5px #fff, 0 0 2px #fff; }
+  body.incity .lab.sea { color: #0b4a5c; }
+  dialog { border: 0; border-radius: 10px; padding: 22px 26px; max-width: 560px; color: var(--ink); box-shadow: 0 10px 50px rgba(0, 0, 0, 0.5); max-height: 86vh; overflow-y: auto; }
+  dialog::backdrop { background: rgba(4, 20, 28, 0.55); }
+  dialog h2 { font-size: 22px; } dialog h3 { font: 600 15px var(--head); margin: 14px 0 3px; }
+  dialog p { margin: 0 0 9px; font-size: 14px; } dialog .warn { border-left: 4px solid var(--quake); padding: 2px 0 2px 12px; }
+  a { color: var(--sea); }
+  #north { position: absolute; z-index: 3; top: 12px; right: 320px; width: 76px; padding: 6px 4px 5px; text-align: center; border: 0; font-size: 11.5px; line-height: 1.2; color: var(--ink); }
+  #north svg { display: block; width: 58px; height: 58px; margin: 0 auto 3px; }
+  #north text { font: 700 13px var(--head); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+  #north text.o { font-weight: 600; font-size: 10.5px; fill: var(--muted); }
+  #busy { position: absolute; z-index: 4; left: 50%; top: 14px; background: var(--ink); color: #fff; border-radius: 6px; padding: 6px 12px; display: none; }
+  .ocean-only, .city-only { display: none; } body:not(.incity) .ocean-only, body.incity .city-only { display: block; }
+  @media (max-width: 900px) {
+    #left { width: calc(100% - 16px); left: 8px; top: 8px; max-height: 38%; } #right { display: none; }
+    #north { right: 8px; top: calc(38% + 14px); }
+    #bar { left: 8px; right: 8px; bottom: 8px; grid-template-columns: auto auto 1fr; } #bar #exWrap { display: none; } #say { grid-column: 1 / 4; }
+  }
+  a.study { font: 600 13px var(--head); color: var(--sea); align-self: center; margin-left: 6px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="labels"></div>
+<div id="busy" role="status">Loading</div>
+
+<section class="panel" id="left" aria-label="Settings">
+  <h1>Manila Trench tsunami: what if?</h1>
+  <p class="sub">Choose an earthquake and a sea level, then follow the wave. For learning, not a forecast.</p>
+  <div class="ctl"><div class="top"><label for="mw">Earthquake magnitude</label><output id="mwOut"></output></div>
+    <input id="mw" type="range" min="0" max="3" step="1" value="3"><div class="ticks"><span>8.0</span><span>8.5</span><span>8.8</span><span>9.0</span></div></div>
+  <div class="ctl"><div class="top"><label for="where">Where along the trench</label><output id="whereOut"></output></div>
+    <input id="where" type="range" min="0" max="2" step="1" value="1"><div class="ticks"><span>north</span><span>middle</span><span>south</span></div>
+    <div class="small" id="rupture"></div></div>
+  <div class="ctl" id="cSlr"><div class="top"><label for="slr">Sea level rise</label><output id="slrOut"></output></div>
+    <input id="slr" type="range" min="0" max="3" step="1" value="0"><div class="ticks"><span>today</span><span>+0.5 m</span><span>+1 m</span><span>+2 m</span></div><div class="small" id="slrHint"></div></div>
+  <button id="go">Start the earthquake</button>
+  <div class="views" id="views">
+    <button data-v="ocean">South China Sea</button><button data-v="hongkong">Hong Kong</button><button data-v="macau">Macau</button>
+    <button data-v="danang">Da Nang</button><button data-v="hoian">Hoi An</button>
+  </div>
+  <div class="row"><button id="how">How this works</button><a class="study" href="scenario-study.html">Scenario study</a></div>
+</section>
+
+<section class="panel" id="right" aria-label="Results">
+  <div class="ocean-only">
+    <h2>When and how high</h2>
+    <table><thead><tr><th>Place</th><th>first<br>arrival</th><th>highest wave<br>offshore</th></tr></thead><tbody id="gauges"></tbody></table>
+    <p class="small" style="margin:7px 0 0">Offshore means in water 15 to 40 m deep, at today's sea level. Click a city to see the wave come ashore.</p>
+    <div class="sec">
+      <div class="row" style="margin-top:0"><button id="oWave" class="on">Waves</button><button id="oMax">Highest wave in 8 hours</button></div>
+      <div class="ramp" id="oRamp"></div><div class="rl" id="oRl"></div>
+    </div>
+  </div>
+  <div class="city-only">
+    <h2 id="cName"></h2>
+    <div class="key" id="cKey"></div>
+    <div id="cKeyNote" class="small"></div>
+    <table style="margin-top:8px"><tbody id="cTab"></tbody></table>
+    <div class="sec"><h2>Same earthquake, four sea levels</h2>
+      <div class="bars" id="cBars"></div>
+      <div class="lg"><i style="background:#1d63b8"></i>land flooded by the wave (km²)</div>
+      <div class="lg"><i style="background:#8f7fc4"></i>land already under the raised sea</div>
+      <div id="cSay" style="margin-top:7px"></div></div>
+    <div class="sec">
+      <div class="row" style="margin-top:0"><button id="wNow" class="on">Water now</button><button id="wMax">Deepest water reached</button></div>
+      <div class="row"><button id="camAll">Whole area</button><button id="camClose">Go to the flooded streets</button></div>
+      <div class="ramp" style="background:linear-gradient(90deg,#9fd0ee,#3f8fd6 40%,#123f94)"></div>
+      <div class="rl"><span>0.1 m</span><span>water on land</span><span>3 m or more</span></div>
+      <div class="small" style="margin-top:4px">Sea: paler is higher than normal, darker is lower.</div>
+    </div>
+    <p class="small sec" id="cNote" style="margin-bottom:0"></p>
+  </div>
+</section>
+
+<button class="panel" id="north" title="Click to turn the map so that north is up">
+  <svg viewBox="-32 -32 64 64" aria-hidden="true"><circle r="30" fill="#fff" stroke="#cfdadd"/><g id="needle"><path d="M0 -17 L5.5 2 L0 -1 L-5.5 2 Z" fill="#c8431f"/><path d="M0 17 L5.5 -2 L0 1 L-5.5 -2 Z" fill="#a9b8bd"/></g>
+  <g id="nesw"><text>N</text><text class="o">E</text><text class="o">S</text><text class="o">W</text></g></svg><span id="facing"></span></button>
+
+<section class="panel" id="bar" aria-label="Time">
+  <button id="play" style="min-width:64px">Play</button>
+  <div id="clock">0 h 00 min</div>
+  <div><canvas id="graph"></canvas><input id="time" type="range" min="0" max="480" step="0.5" value="0" aria-label="Time after the earthquake"></div>
+  <div id="exWrap"><select id="speed" aria-label="Speed"></select><br><select id="exag" aria-label="Height on screen" style="margin-top:4px"></select></div>
+  <div id="say" role="status"></div>
+</section>
+
+<dialog id="intro">
+  <h2>What if the Manila Trench moved?</h2>
+  <p>West of the Philippines, one plate slides under another along the Manila Trench. It has not produced a giant earthquake in recorded history. This page asks what one could do to the coasts of the South China Sea, today and with a higher sea.</p>
+  <p>Pick the magnitude, the part of the trench and the sea level. The wave crosses the sea in about three hours. Then fly into Hong Kong, Macau, Da Nang or Hoi An and watch the water come ashore.</p>
+  <p class="warn"><b>This is a what-if for learning, not a forecast and not a hazard map.</b> The earthquakes are invented and the model is simplified. Do not use it for decisions about safety, property or insurance. In a real emergency, follow your local authorities.</p>
+  <button id="enter" style="background:var(--quake);border-color:var(--quake);color:#fff;font:600 15px var(--head);padding:9px 18px">I understand, show me the sea</button>
+</dialog>
+<dialog id="howBox">
+  <h2>How this works</h2>
+  <p>Nothing is predicted here. Ten earthquakes at four sea levels were calculated beforehand; the page plays back the results.</p>
+  <h3>The earthquake</h3><p>The rupture size follows published averages for subduction earthquakes (Strasser et al. 2010). The sea floor uplift is calculated with the Okada (1985) formulas, with the same slip along the whole rupture. Real earthquakes slip unevenly, which can make the wave much higher in some places.</p>
+  <h3>The open sea</h3><p>A shallow-water model on a grid of about 4 km carries the wave over the real sea floor. A tsunami travels at the square root of gravity times depth: about 700 km/h over 4,000 m, far slower on the shelf. The picture is smoothed.</p>
+  <h3>The cities</h3><p>A finer model (cells of about 30 m) lets the water run over bare-earth ground. Buildings slow the water through friction only; the model does not see single walls, and it leaves out sea walls, tides, drains and storm waves. The foam, the spray and the way the water parts around buildings are drawn for effect, guided by the modelled depth, slope and speed of rising. In places where the water rises gently they are strengthened, up to four times, so that you can see where it is moving. Do not compare them between cities; compare the numbers.</p>
+  <h3>Heights on screen</h3><p>In the open sea a tsunami is about a metre high and more than a hundred kilometres long, so nobody on a ship would notice it. The sea view draws waves thousands of times higher. Choose "real height" to see how flat it really is. The city view starts at true scale.</p>
+  <h3>How does it compare?</h3><p><b>What agrees.</b> The Hong Kong Observatory expects the first wave normally some 3 hours after a Manila Trench earthquake, as here. Li et al. (2018, <i>Science Advances</i>) also find that earthquakes near magnitude 8 do little to Macau today, and that a higher sea makes flooding worse: 0.5 m makes floods there 1.2 to 2.4 times as frequent. Here 0.5 m roughly doubles the land flooded by one magnitude 9.0 earthquake. That points the same way, but it is not the same measure.</p>
+  <p><b>Where studies differ.</b> They disagree about how much land would flood. For a magnitude 9 in Macau today, Wang and Liu (2021, <i>Coastal Engineering</i>) find 0.7 km², close to the 0.6 km² of Macau's land here (the window on this page also includes a strip of Hengqin and Zhuhai: 0.78 km² in all). Li et al. find more than 2 m of water over much of the city. Around Victoria Harbour, published studies find more flooding than this page. Much depends on the assumptions: high tide, a smoother sea floor, deeper water near the shore and an uneven earthquake each at most triple the flood in Macau, and all together they flood about 19% of the window instead of 1.5%. Read the flooded areas as the low end of a wide range, and compare them with each other, not with reality.</p>
+  <p><b>Where the sea stands.</b> Ground heights from satellites count from a calculated surface, the geoid. The real sea stands about 0.65 m above it in Hong Kong and Macau and about 0.9 m in Da Nang and Hoi An, give or take 0.2 m. All results on this page take this into account.</p>
+  <h3>Building heights</h3><p id="howHeights"></p>
+  <h3>Sources</h3><p class="small" id="credits"></p>
+  <button id="howClose">Close</button>
+</dialog>
+
+<script>
+// ======================================================================
+// SETTINGS
+// ======================================================================
+const DATA_DIR = "data/";
+const MAGS = ["80", "85", "88", "90"], MAG_LABEL = ["8.0", "8.5", "8.8", "9.0"];
+const PARTS = ["north", "middle", "south"];
+const SLRS = [0, 0.5, 1, 2], SLR_TAGS = ["slr00", "slr05", "slr10", "slr20"], SLR_LABEL = ["today", "+0.5 m", "+1 m", "+2 m"];
+const T_END = 480;                         // minutes after the earthquake
+const RUPTURE_MIN = 4;                     // <- the sea floor jolt is drawn over this many model minutes; VISUAL
+const OCEAN_SPEEDS = [[4, "4 min per second"], [8, "8 min per second"], [16, "16 min per second"]];   // model minutes per second
+const CITY_SPEEDS = [[0.5, "30 s per second"], [1, "1 min per second"], [2, "2 min per second"], [5, "5 min per second"]];
+const OCEAN_EXAG = [[1, "waves: real height"], [8000, "waves x 8,000"], [30000, "waves x 30,000"], [60000, "waves x 60,000"]];
+const CITY_EXAG = [[1, "heights: true scale"], [3, "ground and water x 3"], [6, "ground and water x 6"]];
+const LAND_EXAG = 22, SEABED_EXAG = 38;    // <- VISUAL
+const OCEAN_MESH = 420, SKIRT_CITY_M = 30;
+const EDGE_BAND = 5;                       // cells along the window edges the model left out
+const SEA_GROUND = -1.9;                   // ground at or below this is sea in the city grids (m)
+const CITY_LEAD_MIN = 6;                   // <- a city opens this long before the first water on land
+const SPRAY_MAX = 5000, SPRAY_PER_S = 2600;   // <- VISUAL
+const EFFECT_GAIN_MAX = 4;                 // <- calmer cities get up to this much more foam and spray for the same rise; VISUAL
+const SKY_OCEAN = [12, 31, 42], SKY_CITY = [203, 217, 222];
+const SUN = [-0.55, 0.45, 0.72];           // direction towards the sun (x east, y north, z up)
+const SUN_SEA = [-0.5, -0.42, 0.75];       // <- the sea is lit from the south-west, so the wave fronts facing the viewer are bright; VISUAL
+const CITIES = {
+  hongkong: { name: "Hong Kong", gauge: "Hong Kong", at: [114.17, 22.29], off: [16, -64] }, macau: { name: "Macau", gauge: "Macau", at: [113.55, 22.17], off: [-120, -30] },
+  danang: { name: "Da Nang", gauge: "Da Nang", at: [108.23, 16.06], off: [-30, -66] }, hoian: { name: "Hoi An", gauge: "Hoi An", at: [108.36, 15.88], off: [-20, 14] } };
+const OCEAN_NAMES = [["South China Sea", 113.6, 13.6, "sea"], ["Manila", 120.98, 14.6], ["Taiwan", 120.9, 23.6], ["Luzon", 121.2, 16.9], ["Hainan", 109.8, 19.2],
+  ["Ho Chi Minh City", 106.7, 10.78], ["Shantou", 116.68, 23.36], ["Palawan", 118.6, 9.8]];
+const CITY_NAMES = {
+  macau: [["Macau Peninsula", 113.546, 22.199], ["Inner Harbour", 113.5345, 22.194, "sea"], ["Taipa", 113.5565, 22.157], ["Cotai", 113.5655, 22.143], ["Coloane", 113.565, 22.117], ["Hengqin", 113.5285, 22.128], ["Airport", 113.591, 22.152]],
+  hongkong: [["Central", 114.1575, 22.2825], ["Wan Chai", 114.174, 22.278], ["Causeway Bay", 114.1855, 22.2805], ["North Point", 114.2, 22.2905], ["Tsim Sha Tsui", 114.172, 22.298], ["Hung Hom", 114.186, 22.306], ["West Kowloon", 114.159, 22.303], ["Kai Tak", 114.2095, 22.3105], ["Victoria Harbour", 114.166, 22.2895, "sea"]],
+  danang: [["Han River", 108.2262, 16.075, "sea"], ["My Khe Beach", 108.247, 16.062], ["Dragon Bridge", 108.227, 16.061], ["Airport", 108.199, 16.044], ["Da Nang Bay", 108.2, 16.087, "sea"], ["Tho Quang", 108.246, 16.095]],
+  hoian: [["Ancient Town", 108.328, 15.877], ["An Bang Beach", 108.341, 15.9135], ["Cua Dai", 108.375, 15.89], ["Thu Bon River", 108.352, 15.872, "sea"], ["Cam Kim", 108.318, 15.866], ["Cam Thanh", 108.362, 15.881]] };
+// ======================================================================
+const $ = id => document.getElementById(id);
+const LL = deck.COORDINATE_SYSTEM;
+const S = { mw: 3, where: 1, slr: 0, view: "ocean", t: 0, playing: false, started: false, oMax: false, wMax: false, exO: 30000, exC: 1, spO: 8, spC: 2 };
+let meta, omap, device = null, relief, ocean = {}, cities = {}, runs = {}, seq = 0, realT = 0, viewState = { longitude: 114.5, latitude: 15, zoom: 4.6, pitch: 45, bearing: 0, maxPitch: 78 };
+const scen = () => S.mw === 3 ? "mw90" : "mw" + MAGS[S.mw] + PARTS[S.where];
+const scenMeta = () => meta.scenarios.find(s => s.id === scen());
+const hm = m => Math.floor(m / 60) + " h " + String(Math.floor(m % 60)).padStart(2, "0") + " min";
+const fmt = (v, d = 1) => v.toLocaleString("en", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// ---------- shaders ----------
+const LIB = `
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+vec4 bw(float t) { float s = 1.0 - t; return vec4(s * s * s, 3.0 * t * t * t - 6.0 * t * t + 4.0, 3.0 * s * s * s - 6.0 * s * s + 4.0, t * t * t) / 6.0; }
+vec4 bd(float t) { float s = 1.0 - t; return vec4(-0.5 * s * s, 1.5 * t * t - 2.0 * t, -1.5 * s * s + 2.0 * s, 0.5 * t * t); }
+// smooth (cubic B-spline) value and slope per cell of the red channel
+vec3 smoothField(sampler2D tex, vec2 uv) {
+  ivec2 sz = textureSize(tex, 0); vec2 p = uv * vec2(sz) - 0.5; vec2 f = fract(p); ivec2 b = ivec2(floor(p)) - 1;
+  vec4 wx = bw(f.x), wy = bw(f.y), dx = bd(f.x), dy = bd(f.y); vec3 r = vec3(0.0);
+  for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+    float v = texelFetch(tex, clamp(b + ivec2(i, j), ivec2(0), sz - 1), 0).r;
+    r += v * vec3(wx[i] * wy[j], dx[i] * wy[j], wx[i] * dy[j]); }
+  return r; }
+vec4 bil(sampler2D tex, vec2 uv) {
+  ivec2 sz = textureSize(tex, 0); vec2 p = uv * vec2(sz) - 0.5; vec2 f = fract(p); ivec2 b = ivec2(floor(p)), m = sz - 1;
+  return mix(mix(texelFetch(tex, clamp(b, ivec2(0), m), 0), texelFetch(tex, clamp(b + ivec2(1, 0), ivec2(0), m), 0), f.x),
+             mix(texelFetch(tex, clamp(b + ivec2(0, 1), ivec2(0), m), 0), texelFetch(tex, clamp(b + ivec2(1, 1), ivec2(0), m), 0), f.x), f.y); }
+`;
+const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+`;
+const VS_END = `
+  geometry.worldPosition = pos;
+  gl_Position = project_position_to_clipspace(pos, vec3(0.0), vec3(0.0), geometry.position);
+  DECKGL_FILTER_GL_POSITION(gl_Position, geometry);
+  vec4 dummy = vec4(1.0); DECKGL_FILTER_COLOR(dummy, geometry);
+}`;
+const U4 = names => Object.fromEntries(names.map(n => [n, "vec4<f32>"]));
+const mod = (name, fields, samplers) => { const g = `layout(std140) uniform ${name}Uniforms {\n${fields.map(f => "  vec4 " + f + ";").join("\n")}\n} ${name};\n` + samplers.map(s => "uniform sampler2D " + s + ";").join("\n") + "\n" + LIB;
+  return { name, vs: g, fs: g, uniformTypes: U4(fields) }; };
+
+// seabed and land of the whole sea
+const reliefMod = mod("rel", ["bounds", "rb", "p", "sun"], ["relief_tex"]);
+const RELIEF_VS = HEAD + `
+in vec3 positions; out vec2 vLL; out float vSkirt;
+vec2 ruv(vec2 ll) { return (ll - rel.rb.xy) / (rel.rb.zw - rel.rb.xy); }
+void main() {
+  vec2 ll = mix(rel.bounds.xy, rel.bounds.zw, positions.xy); vLL = ll; vSkirt = positions.z;
+  float h = bil(relief_tex, ruv(ll)).r;
+  vec3 pos = vec3(ll, h > 0.0 ? h * rel.p.y : h * rel.p.x);
+  if (vSkirt > 0.5) pos.z = -5600.0 * rel.p.x;` + VS_END;
+const RELIEF_FS = HEAD + `
+in vec2 vLL; in float vSkirt; out vec4 fragColor;
+void main() {
+  geometry.uv = vec2(0.0);
+  vec2 uv = (vLL - rel.rb.xy) / (rel.rb.zw - rel.rb.xy);
+  vec2 px = 1.0 / vec2(textureSize(relief_tex, 0));
+  float h = bil(relief_tex, uv).r; bool land = h > 0.0 && vSkirt < 0.01;
+  if (land != (rel.p.z > 0.5)) discard;
+  float gx = bil(relief_tex, uv + vec2(px.x, 0)).r - bil(relief_tex, uv - vec2(px.x, 0)).r, gy = bil(relief_tex, uv + vec2(0, px.y)).r - bil(relief_tex, uv - vec2(0, px.y)).r;
+  vec3 n = normalize(vec3(-vec2(gx, gy) / 3900.0 * (land ? 9.0 : 7.0), 1.0));
+  float l = 0.5 + 0.62 * max(dot(n, rel.sun.xyz), 0.0);
+  vec3 c;
+  if (land) { c = mix(vec3(0.80, 0.77, 0.66), vec3(0.62, 0.65, 0.50), smoothstep(80.0, 700.0, h)); c = mix(c, vec3(0.55, 0.50, 0.42), smoothstep(900.0, 2600.0, h)); }
+  else { c = mix(vec3(0.44, 0.66, 0.66), vec3(0.13, 0.34, 0.44), smoothstep(0.0, 1400.0, -h)); c = mix(c, vec3(0.05, 0.15, 0.25), smoothstep(1200.0, 4400.0, -h)); }
+  if (vSkirt > 0.01) { c = vec3(0.10, 0.17, 0.21); l = 0.9; }
+  fragColor = vec4(c * l, 1.0);
+  DECKGL_FILTER_COLOR(fragColor, geometry);
+}`;
+
+// sea surface
+const seaMod = mod("sea", ["bounds", "rb", "p", "q", "sun"], ["relief_tex", "wave_tex", "sum_tex"]);
+const SEA_VS = HEAD + `
+in vec3 positions; out vec2 vUV; out vec2 vLL; out float vSkirt;
+void main() {
+  vUV = positions.xy; vec2 ll = mix(sea.bounds.xy, sea.bounds.zw, positions.xy); vLL = ll; vSkirt = positions.z;
+  float e = smoothField(wave_tex, vUV).x;
+  vec3 pos = vec3(ll, (sea.q.x > 0.5 ? 0.0 : e) * sea.p.x);
+  if (vSkirt > 0.5) pos.z = min(0.0, bil(relief_tex, (ll - sea.rb.xy) / (sea.rb.zw - sea.rb.xy)).r) * sea.p.y;` + VS_END;
+const SEA_FS = HEAD + `
+in vec2 vUV; in vec2 vLL; in float vSkirt; out vec4 fragColor;
+vec3 heat(float x) { vec3 a = vec3(0.09, 0.25, 0.36), b = vec3(0.12, 0.52, 0.58), c = vec3(0.95, 0.78, 0.36), d = vec3(0.80, 0.22, 0.10);
+  return x < 0.33 ? mix(a, b, x / 0.33) : x < 0.66 ? mix(b, c, (x - 0.33) / 0.33) : mix(c, d, min(1.0, (x - 0.66) / 0.34)); }
+void main() {
+  geometry.uv = vUV;
+  float h = bil(relief_tex, (vLL - sea.rb.xy) / (sea.rb.zw - sea.rb.xy)).r;
+  if (h > 0.0) discard;
+  if (vSkirt > 0.01) { fragColor = vec4(mix(vec3(0.16, 0.45, 0.52), vec3(0.04, 0.17, 0.26), vSkirt), 0.6); DECKGL_FILTER_COLOR(fragColor, geometry); return; }
+  vec3 f = smoothField(wave_tex, vUV); float e = f.x; vec2 g = f.yz;
+  if (sea.q.x > 0.5) {
+    float m = bil(sum_tex, vUV).r; float k = clamp(m / 3.0, 0.0, 1.0);
+    fragColor = vec4(heat(sqrt(k)), 0.96); DECKGL_FILTER_COLOR(fragColor, geometry); return; }
+  float cell = 14800.0, t = sea.p.z;
+  vec2 q = vLL * 26.0; float px = max(fwidth(q.x), fwidth(q.y)), fine = 1.0 - smoothstep(0.25, 0.8, px);
+  vec2 rip = vec2(vnoise(q + t * 0.5) - vnoise(q + vec2(0.35, 0) + t * 0.5), vnoise(q.yx - t * 0.45) - vnoise(q.yx - vec2(0.35, 0) - t * 0.45)) * 0.28 * fine;
+  vec3 n = normalize(vec3(-g / cell * 26000.0 * sea.p.w + rip, 1.0));
+  float l = 0.62 + 0.55 * max(dot(n, sea.sun.xyz), 0.0);
+  vec3 base = mix(vec3(0.16, 0.52, 0.56), vec3(0.055, 0.25, 0.36), smoothstep(60.0, 3200.0, -h));
+  float a = e / (0.35 + abs(e));                       // -1..1, small waves stay visible
+  vec3 c = a > 0.0 ? mix(base, vec3(0.62, 0.93, 0.90), 0.85 * a) : mix(base, vec3(0.02, 0.06, 0.16), 0.9 * -a);
+  c *= l;
+  float slope = length(g) / cell * 1.0e6;              // micro-radians, steep fronts foam
+  float crest = smoothstep(0.35, 1.6, e) * smoothstep(6.0, 40.0, slope);
+  float fo = vnoise(q * 1.7 + t * 0.7) * 0.6 + vnoise(q * 4.1 - t) * 0.4;
+  c = mix(c, vec3(0.90, 0.985, 0.97) * max(0.86, min(1.1, l)), crest * mix(0.30, 0.85 * smoothstep(0.35, 0.7, fo), fine));
+  float sp = pow(max(dot(reflect(-sea.sun.xyz, n), normalize(vec3(0.0, -0.62, 0.78))), 0.0), 40.0);
+  c += vec3(1.0, 0.97, 0.88) * sp * 0.45;
+  fragColor = vec4(c, mix(0.80, 0.97, clamp(abs(a) * 1.4, 0.0, 1.0)));
+  DECKGL_FILTER_COLOR(fragColor, geometry);
+}`;
+
+// city ground
+const groundMod = mod("gnd", ["size", "p", "sun"], ["ground_tex", "soft_tex"]);
+const GROUND_VS = HEAD + `
+in vec3 positions; out vec2 vUV; out float vSkirt;
+void main() {
+  vUV = positions.xy; vSkirt = positions.z;
+  float h = bil(ground_tex, vUV).g;
+  vec3 pos = vec3(vUV * gnd.size.xy, h * gnd.p.x);
+  if (vSkirt > 0.5) pos.z = -${SKIRT_CITY_M}.0 * gnd.p.x;` + VS_END;
+const GROUND_FS = HEAD + `
+in vec2 vUV; in float vSkirt; out vec4 fragColor;
+void main() {
+  geometry.uv = vUV;
+  vec2 px = 1.0 / vec2(textureSize(ground_tex, 0));
+  float h = bil(ground_tex, vUV).g;
+  float gx = bil(ground_tex, vUV + vec2(px.x, 0)).g - bil(ground_tex, vUV - vec2(px.x, 0)).g, gy = bil(ground_tex, vUV + vec2(0, px.y)).g - bil(ground_tex, vUV - vec2(0, px.y)).g;
+  vec3 n = normalize(vec3(-vec2(gx, gy) / 60.0 * 1.6 * step(-1.0, h), 1.0));
+  float l = 0.52 + 0.56 * max(dot(n, gnd.sun.xyz), 0.0);
+  vec2 m = vUV * gnd.size.zw; float g1 = vnoise(m / 45.0), g2 = vnoise(m / 9.0);
+  vec3 c = mix(vec3(0.86, 0.83, 0.76), vec3(0.70, 0.74, 0.60), smoothstep(7.0, 22.0, h) );
+  c *= 0.94 + 0.08 * g1 + 0.04 * g2;
+  c = mix(c, vec3(0.55, 0.52, 0.44), smoothstep(0.2, -1.6, h));
+  c *= 1.0 - 0.34 * texture(soft_tex, vUV).r;           // ground is a little darker between buildings
+  if (vSkirt > 0.01) { c = vec3(0.56, 0.52, 0.46); l = mix(0.95, 0.6, vSkirt); }
+  fragColor = vec4(c * l, 1.0);
+  DECKGL_FILTER_COLOR(fragColor, geometry);
+}`;
+
+// city water: field = (surface m, ground m, rise m per min, on land 0/1)
+const waterMod = mod("wat", ["size", "p", "q", "sun"], ["field_tex", "soft_tex", "peak_tex", "ground_tex"]);
+const WATER_VS = HEAD + `
+in vec3 positions; out vec2 vUV; out float vSkirt; out float vD; out vec2 vVel; out float vPeak;
+void main() {
+  vUV = positions.xy; vSkirt = positions.z; vec4 f = bil(field_tex, vUV);
+  ivec2 sz = textureSize(field_tex, 0); vec2 px = 1.0 / vec2(sz);
+  float w = f.r; vD = f.r - f.g;
+  vPeak = 0.0;
+  if (wat.q.x > 0.5) { vPeak = bil(peak_tex, vUV).r; if (f.a > 0.5) { w = vPeak > 0.02 ? f.g + vPeak : f.g - 0.3; vD = w - f.g; } else { w = wat.q.y; vD = w - f.g; } }
+  // flow for the drawing: downhill along the water surface, faster when deep and steep (Manning)
+  vec4 e = bil(field_tex, vUV + vec2(px.x * 1.5, 0)), o = bil(field_tex, vUV - vec2(px.x * 1.5, 0)), n = bil(field_tex, vUV + vec2(0, px.y * 1.5)), s = bil(field_tex, vUV - vec2(0, px.y * 1.5));
+  float E = e.r > e.g ? e.r : f.r, O = o.r > o.g ? o.r : f.r, N = n.r > n.g ? n.r : f.r, Sx = s.r > s.g ? s.r : f.r;
+  vec2 gr = vec2(E - O, N - Sx) / 92.0; float sl = length(gr);
+  vVel = sl > 1.0e-6 && vD > 0.02 ? -gr / sl * min(7.0, pow(min(vD, 6.0), 0.667) * sqrt(sl) / 0.045) : vec2(0.0);
+  vec3 pos = vec3(vUV * wat.size.xy, w * wat.p.x);
+  if (vSkirt > 0.5) pos.z = f.g * wat.p.x;` + VS_END;
+const WATER_FS = HEAD + `
+in vec2 vUV; in float vSkirt; in float vD; in vec2 vVel; in float vPeak; out vec4 fragColor;
+float streak(vec2 m, vec2 v, float t, float scale) {       // noise carried along by the flow (two phases blended, so it never jumps)
+  float a = fract(t * 0.35), b = fract(t * 0.35 + 0.5); float r = 0.0;
+  vec2 d = v * 2.2;
+  float n1 = vnoise((m - d * (a - 0.5)) / scale) * 0.6 + vnoise((m - d * (a - 0.5)) / scale * 2.7) * 0.4;
+  float n2 = vnoise((m - d * (b - 0.5)) / scale + 17.3) * 0.6 + vnoise((m - d * (b - 0.5)) / scale * 2.7 + 9.1) * 0.4;
+  return mix(n1, n2, abs(a * 2.0 - 1.0)); }
+void main() {
+  geometry.uv = vUV;
+  if (vD <= 0.0) discard;
+  if (vSkirt > 0.01) { fragColor = vec4(mix(vec3(0.20, 0.50, 0.56), vec3(0.07, 0.27, 0.36), vSkirt), 0.9); DECKGL_FILTER_COLOR(fragColor, geometry); return; }
+  vec4 f = bil(field_tex, vUV); float D = vD, t = wat.p.z; vec2 m = vUV * wat.size.zw;
+  vec2 jit = (vec2(vnoise(m / 17.0) + 0.5 * vnoise(m / 6.0), vnoise(m / 17.0 + 31.0) + 0.5 * vnoise(m / 6.0 + 9.0)) - 0.75) * 34.0 / wat.size.zw;   // a natural edge instead of 30 m steps
+  float onLand = smoothstep(0.5, 0.95, bil(field_tex, vUV + jit).a); float pxm = max(fwidth(m.x), fwidth(m.y));
+  // water parts around buildings
+  vec2 mp = 1.0 / vec2(textureSize(soft_tex, 0));
+  float s0 = texture(soft_tex, vUV).r; vec2 bg = vec2(texture(soft_tex, vUV + vec2(mp.x, 0)).r - texture(soft_tex, vUV - vec2(mp.x, 0)).r, texture(soft_tex, vUV + vec2(0, mp.y)).r - texture(soft_tex, vUV - vec2(0, mp.y)).r);
+  float bl = length(bg); vec2 bn = bl > 0.01 ? bg / bl : vec2(0.0); vec2 v = vVel; float push = max(0.0, dot(v, bn)); v -= bn * push * min(1.0, bl * 6.0); v *= 1.0 + 0.5 * min(1.0, bl * 5.0);
+  float sp = length(v);
+  float fine = 1.0 - smoothstep(1.2, 5.0, pxm), mid = 1.0 - smoothstep(6.0, 26.0, pxm);
+  float far = max(34.0, pxm * 7.0);
+  float n1 = streak(m, v, t, 7.0), n2 = streak(m, v * 1.6, t * 0.6 + 0.3, far);
+  vec2 q = m / 16.0; vec2 rip = vec2(vnoise(q + vec2(t * 0.35, 0)) - vnoise(q + vec2(0.4 + t * 0.35, 0)), vnoise(q.yx - vec2(t * 0.3, 0)) - vnoise(q.yx + vec2(0.4 - t * 0.3, 0)));
+  vec2 gr = smoothField(field_tex, vUV).yz / 30.8;
+  vec3 n = normalize(vec3(-gr * 40.0 * (1.0 - 0.85 * onLand) + rip * 0.45 * mid + (n1 - 0.5) * 0.3 * fine * min(1.0, sp), 1.0));
+  float l = 0.62 + 0.5 * max(dot(n, wat.sun.xyz), 0.0);
+  vec3 seaC = mix(vec3(0.27, 0.60, 0.64), vec3(0.06, 0.33, 0.43), smoothstep(0.5, 14.0, D));
+  float an = f.r - wat.q.y, ah = an / (0.8 + abs(an));      // sea higher than normal is paler, lower is darker
+  if (wat.q.x < 0.5) seaC = ah > 0.0 ? mix(seaC, vec3(0.62, 0.90, 0.88), 0.62 * ah) : mix(seaC, vec3(0.03, 0.14, 0.24), 0.75 * -ah);
+  float k = clamp((wat.q.x > 0.5 ? vPeak : D * smoothstep(0.3, 1.0, f.a)) / 3.0, 0.0, 1.0);
+  vec3 landC = k < 0.4 ? mix(vec3(0.52, 0.76, 0.90), vec3(0.24, 0.55, 0.83), k / 0.4) : mix(vec3(0.24, 0.55, 0.83), vec3(0.07, 0.24, 0.57), (k - 0.4) / 0.6);
+  vec3 c = mix(seaC, landC, onLand) * l;
+  float sg = pow(max(dot(reflect(-wat.sun.xyz, n), normalize(vec3(0.0, -0.6, 0.8))), 0.0), 60.0); c += vec3(1.0, 0.97, 0.9) * sg * 0.5 * mid;
+  if (wat.q.x < 0.5) {
+    float rise = max(0.0, f.b) * wat.q.z;
+    float front = onLand * smoothstep(0.03, 0.35, rise) * (1.0 - smoothstep(0.12, 0.7, D));     // the leading edge
+    float run = smoothstep(1.4, 5.5, sp) * mix(0.35, 1.0, onLand);                               // fast water
+    float wall = smoothstep(0.5, 2.6, sp) * smoothstep(0.04, 0.3, bl) * onLand;                // against buildings
+    // surf: lines that run towards the coast while the water rises, over the last 300 m (wider from afar, so it stays visible)
+    float dc = bil(ground_tex, vUV).r, wide = max(1.0, pxm / 5.0), band = 7.0 * wide;
+    float ln = sin(6.2832 * (dc / (2.6 * wide) + t * 0.28) + 3.0 * vnoise(m / (90.0 * wide)) + 1.5 * vnoise(m / (30.0 * wide)));
+    float shore = (1.0 - onLand) * smoothstep(0.02, 0.22, rise) * (1.0 - smoothstep(0.35 * band, band, dc)) * mix(smoothstep(0.2, 0.95, ln), 1.0, 1.0 - smoothstep(0.4, 1.6, dc / wide));
+    float am = clamp(front * 0.75 + run * 0.6 + wall * 0.6 + shore * 0.85, 0.0, 0.9);
+    float pat = mix(n2, n1, fine);
+    float foam = mix(am * 0.4, smoothstep(0.86 - am * 0.75, 1.0 - am * 0.45, pat + am * 0.18), 1.0);
+    c = mix(c, vec3(0.96, 0.985, 0.98) * (0.86 + 0.16 * l), clamp(foam, 0.0, 0.95));
+  }
+  float alpha = mix(0.96, mix(0.70, 0.93, smoothstep(0.1, 1.6, D)), onLand) * smoothstep(0.0, 0.06, D);
+  fragColor = vec4(c, alpha);
+  DECKGL_FILTER_COLOR(fragColor, geometry);
+}`;
+
+// ---------- a layer that draws a grid mesh with its own shaders ----------
+function gridMesh(nx, ny, u0 = 0, v0 = 0, u1 = 1, v1 = 1) {
+  const ring = 2 * (nx + ny) - 4, P = new Float32Array((nx * ny + ring * 2) * 3), I = new Uint32Array(((nx - 1) * (ny - 1) + ring) * 6);
+  let p = 0, i = 0; const put = (a, b, s) => { P[p++] = u0 + (u1 - u0) * a / (nx - 1); P[p++] = v0 + (v1 - v0) * b / (ny - 1); P[p++] = s; };
+  for (let b = ny - 1; b >= 0; b--) for (let a = 0; a < nx; a++) put(a, b, 0);       // far (north) rows first
+  const e = []; for (let a = 0; a < nx; a++) e.push([a, 0]); for (let b = 1; b < ny; b++) e.push([nx - 1, b]); for (let a = nx - 2; a >= 0; a--) e.push([a, ny - 1]); for (let b = ny - 2; b > 0; b--) e.push([0, b]);
+  const base = nx * ny; for (const [a, b] of e) { put(a, b, 0.02); put(a, b, 1); }
+  for (let k = 0; k < ring; k++) { const a = base + 2 * k, b = base + 2 * ((k + 1) % ring); I.set([a, a + 1, b, b, a + 1, b + 1], i); i += 6; }
+  for (let r = 0; r < ny - 1; r++) for (let a = 0; a < nx - 1; a++) { const k = r * nx + a; I.set([k, k + nx, k + 1, k + 1, k + nx, k + nx + 1], i); i += 6; }
+  return { P, I };
+}
+class FieldLayer extends deck.Layer {
+  getShaders() { return super.getShaders({ vs: this.props.vs, fs: this.props.fs, modules: [deck.project32, this.props.mod] }); }
+  initializeState() {
+    const { mesh, params } = this.props;
+    const model = new luma.Model(this.context.device, Object.assign(this.getShaders(), { id: this.props.id, isInstanced: false,
+      geometry: new luma.Geometry({ topology: "triangle-list", attributes: { positions: { size: 3, value: mesh.P } }, indices: { size: 1, value: mesh.I } }),
+      bufferLayout: [], parameters: params }));
+    this.setState({ model });
+  }
+  draw() {
+    const u = this.props.uniforms(); if (!u) return;
+    this.state.model.shaderInputs.setProps({ [this.props.mod.name]: u });
+    this.state.model.draw(this.context.renderPass);
+  }
+}
+FieldLayer.layerName = "FieldLayer";
+FieldLayer.defaultProps = { mesh: { type: "object", value: null, compare: false }, uniforms: { type: "function", value: null, compare: false }, mod: { type: "object", value: null, compare: false }, params: { type: "object", value: null, compare: false }, vs: "", fs: "" };
+const OPAQUE = { depthWriteEnabled: true, depthCompare: "less-equal", cullMode: "none", blend: true, blendColorSrcFactor: "src-alpha", blendColorDstFactor: "one-minus-src-alpha", blendAlphaSrcFactor: "one", blendAlphaDstFactor: "one-minus-src-alpha" };
+
+// ---------- textures ----------
+const floatTex = (data, w, h, format) => device.createTexture({ data, width: w, height: h, format, mipmaps: false, sampler: { minFilter: "nearest", magFilter: "nearest", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" } });
+const canvasTex = cv => { const g = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data, n = cv.width * cv.height, a = new Uint8Array(n * 4); a.set(g);
+  return device.createTexture({ data: a, width: cv.width, height: cv.height, format: "rgba8unorm", mipmaps: false, sampler: { minFilter: "linear", magFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" } }); };
+
+// ---------- reading the packed images ----------
+async function getJSON(u) { const r = await fetch(DATA_DIR + u); if (!r.ok) throw new Error(u + " (" + r.status + ")"); return r.json(); }
+async function getImage(u) { const r = await fetch(DATA_DIR + u); if (!r.ok) throw new Error(u + " (" + r.status + ")"); return createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }); }
+function pixels(img, y = 0, h = img.height) { const c = new OffscreenCanvas(img.width, h), g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, y, img.width, h, 0, 0, img.width, h); return g.getImageData(0, 0, img.width, h).data; }
+async function terrarium(u) {                       // rows south to north
+  const im = await getImage(u), d = pixels(im), w = im.width, h = im.height, a = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = ((h - 1 - j) * w + i) * 4; a[j * w + i] = d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768; }
+  return { a, w, h };
+}
+async function sheets(dir, m) {                     // one Uint8Array per frame, rows south to north
+  const out = [], { width: w, height: h, cols, per_sheet, n } = m, ims = await Promise.all(m.files.map(f => getImage(dir + f)));
+  ims.forEach((im, s) => { const here = Math.min(per_sheet, n - s * per_sheet);
+    for (let r = 0; r * cols < here; r++) { const d = pixels(im, r * h, h);
+      for (let c = 0; c < cols && r * cols + c < here; c++) { const f = new Uint8Array(w * h);
+        for (let j = 0; j < h; j++) { let k = ((h - 1 - j) * im.width + c * w) * 4, o = j * w; for (let i = 0; i < w; i++, k += 4) f[o++] = d[k]; }
+        out.push(f); } } });
+  return out;
+}
+async function channel3(u) { const im = await getImage(u), d = pixels(im), w = im.width, h = im.height, a = [0, 1, 2].map(() => new Uint8Array(w * h));
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = ((h - 1 - j) * w + i) * 4; for (let c = 0; c < 3; c++) a[c][j * w + i] = d[k + c]; } return a; }
+
+// ---------- ocean ----------
+const LUT = new Float32Array(256);
+async function loadOcean(id) {
+  if (ocean[id]) return ocean[id];
+  const m = meta.ocean.scenarios[id], [fr, sm] = await Promise.all([sheets("ocean/", m.sea), channel3("ocean/" + m.summary)]);
+  const w = m.sea.width, h = m.sea.height, max = new Float32Array(w * h); for (let i = 0; i < max.length; i++) max[i] = sm[1][i] * 0.05;
+  fillLand(max, relief.landCells, w, h);
+  return ocean[id] = { fr, w, h, max, maxTex: floatTex(max, w, h, "r32float") };
+}
+// land cells take the mean of their wet neighbours, so the surface runs smoothly under the coast
+function fillLand(a, land, w, h) {
+  for (const ring of land) for (const c of ring) { let s = 0; for (const n of c.from) s += a[n]; a[c.i] = s / c.from.length; }
+}
+function landRings(isLand, w, h, n) {
+  const done = Uint8Array.from(isLand, v => v ? 0 : 1), rings = [];
+  for (let r = 0; r < n; r++) { const ring = [];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i; if (done[k]) continue; const from = [];
+      for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < w && y < h && done[y * w + x]) from.push(y * w + x); }
+      if (from.length) ring.push({ i: k, from }); }
+    ring.forEach(c => done[c.i] = 1); rings.push(ring); }
+  return rings;
+}
+const wave = { a: null, tex: null, key: "" };
+function updateOcean() {
+  const o = ocean[scen()]; if (!o) return;
+  const key = scen() + S.t.toFixed(3) + S.started; if (key === wave.key) return; wave.key = key;
+  const n = o.w * o.h, a = wave.a || (wave.a = new Float32Array(n)), dt = meta.ocean.frame_min;
+  if (!S.started) a.fill(0);
+  else { const x = Math.max(0, Math.min(o.fr.length - 1.001, (S.t - RUPTURE_MIN) / dt < 0 ? 0 : S.t / dt)), k = Math.floor(x), f = x - k, amp = Math.min(1, S.t / RUPTURE_MIN), ease = amp * amp * (3 - 2 * amp);
+    const A = o.fr[Math.max(0, k - 1)], B = o.fr[k], C = o.fr[k + 1], D = o.fr[Math.min(o.fr.length - 1, k + 2)];
+    const w0 = (-f + 2 * f * f - f * f * f) / 2, w1 = (2 - 5 * f * f + 3 * f * f * f) / 2, w2 = (f + 4 * f * f - 3 * f * f * f) / 2, w3 = (f * f * f - f * f) / 2;
+    for (let i = 0; i < n; i++) a[i] = ease * (w0 * LUT[A[i]] + w1 * LUT[B[i]] + w2 * LUT[C[i]] + w3 * LUT[D[i]]); }
+  fillLand(a, relief.landCells, o.w, o.h);
+  if (!wave.tex) wave.tex = floatTex(a, o.w, o.h, "r32float"); else wave.tex.writeData(a);
+}
+let oceanLayers = null;
+function buildOcean() {
+  const g = meta.ocean.grid, b = [g.west, g.south, g.east, g.north], r = omap.grid, rb = [r.west, r.south, r.east, r.north], mesh = gridMesh(OCEAN_MESH, OCEAN_MESH);
+  const L = Math.hypot(...SUN), sun = SUN.map(v => v / L).concat(0), common = { mesh, coordinateSystem: LL.LNGLAT };
+  const rel = part => () => ({ bounds: b, rb, p: [SEABED_EXAG, LAND_EXAG, part, 0], sun, relief_tex: relief.tex });
+  oceanLayers = [
+    new FieldLayer({ id: "seabed", ...common, vs: RELIEF_VS, fs: RELIEF_FS, mod: reliefMod, params: Object.assign({}, OPAQUE, { depthWriteEnabled: false }), parameters: { depthWriteEnabled: false }, uniforms: rel(0) }),
+    new FieldLayer({ id: "land", ...common, vs: RELIEF_VS, fs: RELIEF_FS, mod: reliefMod, params: OPAQUE, uniforms: rel(1) }),
+    new FieldLayer({ id: "sea", ...common, vs: SEA_VS, fs: SEA_FS, mod: seaMod, params: OPAQUE, uniforms: () => wave.tex && ocean[scen()] ? { bounds: b, rb, sun: SUN_SEA.concat(0),
+      p: [S.exO, SEABED_EXAG, realT, Math.min(1, S.exO / 30000)], q: [S.oMax ? 1 : 0, 0, 0, 0], relief_tex: relief.tex, wave_tex: wave.tex, sum_tex: ocean[scen()].maxTex } : null })
+  ];
+}
+function trenchLayers() {
+  const sc = scenMeta(), lift = p => [p[0], p[1], 0], path = omap.trench.map(lift), seg = omap.trench.filter((p, i) => omap.trench_km[i] >= sc.s_start_km - 1 && omap.trench_km[i] <= sc.s_end_km + 1).map(lift);
+  const flash = S.started && S.t < 24 ? 1 - S.t / 24 : 0, idle = S.started ? 0 : 0.5 + 0.5 * Math.sin(realT * 3), par = { depthCompare: "always", depthWriteEnabled: false };
+  const mk = (id, d, w, c) => new deck.PathLayer({ id, data: [d], getPath: x => x, getWidth: w, widthUnits: "pixels", getColor: c, capRounded: true, jointRounded: true, parameters: par, updateTriggers: { getWidth: w, getColor: c.join() } });
+  return [mk("trench", path, 2, [255, 214, 196, 170]), mk("rupture-glow", seg, 9 + 14 * flash + 5 * idle, [255, 110, 60, Math.round(70 + 120 * flash)]), mk("rupture", seg, 4, [255, 120, 72, 255])];
+}
+
+// ---------- cities ----------
+async function loadCity(k) {
+  if (cities[k]) return cities[k];
+  const m = meta.city[k], g = m.grid, [gr, b] = await Promise.all([terrarium("city/" + k + "/" + m.ground), getJSON("city/" + k + "/" + m.buildings)]);
+  const nx = g.nx, ny = g.ny, W = g.east - g.west, H = g.north - g.south, cl = Math.cos((g.south + g.north) / 2 * Math.PI / 180), mx = W * 111320 * cl, my = H * 110574;
+  const c = { k, m, g, nx, ny, W, H, mx, my, G: gr.a, land: new Uint8Array(nx * ny), field: new Float32Array(nx * ny * 4) };
+  for (let i = 0; i < nx * ny; i++) c.land[i] = gr.a[i] > SEA_GROUND ? 1 : 0;
+  c.fieldTex = floatTex(c.field, nx, ny, "rgba32float");
+  const gg = new Float32Array(nx * ny * 4); for (let i = 0; i < nx * ny; i++) gg[i * 4 + 1] = c.G[i];
+  let ring = []; for (let i = 0; i < nx * ny; i++) { gg[i * 4] = c.land[i] ? 0 : 99; if (c.land[i]) ring.push(i); }        // red channel: distance to land in cells, up to 16
+  for (let s = 1; s <= 16; s++) { const nxt = []; for (const p of ring) { const i = p % nx; for (const q of [i ? p - 1 : -1, i < nx - 1 ? p + 1 : -1, p - nx, p + nx]) if (q >= 0 && q < nx * ny && gg[q * 4] === 99) { gg[q * 4] = s; nxt.push(q); } } ring = nxt; }
+  c.groundTex = floatTex(gg, nx, ny, "rgba32float");
+  // buildings: one flat list of corners for deck.gl, plus a picture of the footprints for foam and shade
+  const e = EDGE_BAND, ux = 1e6 * W, uy = 1e6 * H, x0 = e / nx * ux, x1 = (1 - e / nx) * ux, y0 = e / ny * uy, y1 = (1 - e / ny) * uy;
+  const cw = 2048, ch = Math.round(cw * my / mx), cv = new OffscreenCanvas(cw, Math.min(4096, ch)), q = cv.getContext("2d"); q.fillStyle = "#000"; q.fillRect(0, 0, cv.width, cv.height); q.fillStyle = "#fff"; q.beginPath();
+  let nv = 0; const keep = []; b.outline.forEach((o, i) => { if (o[0] > x0 && o[0] < x1 && o[1] > y0 && o[1] < y1) { keep.push(i); nv += o.length / 2 + 1; } });
+  const P = new Float64Array(nv * 3), E = new Float32Array(nv), C = new Uint8Array(nv * 4), start = new Uint32Array(keep.length + 1); c.bcell = new Uint32Array(keep.length); c.dens = new Float32Array(nx * ny);
+  let v = 0; keep.forEach((i, s) => { const o = b.outline[i], n = o.length / 2; start[s] = v; let ar = 0, sx = 0, sy = 0;
+    for (let j = 0; j < n; j++) { const l = (j + 1) % n; ar += o[2 * j] * o[2 * l + 1] - o[2 * l] * o[2 * j + 1]; sx += o[2 * j]; sy += o[2 * j + 1]; }
+    c.bcell[s] = Math.min(ny - 1, Math.max(0, Math.floor(sy / n / uy * ny))) * nx + Math.min(nx - 1, Math.max(0, Math.floor(sx / n / ux * nx)));
+    c.dens[c.bcell[s]] += Math.min(1, Math.abs(ar) / 2 * 0.0123 / 400);        // share of the cell that is built on, roughly
+    const tone = 188 + (i * 7919 % 26), hgt = b.height[i];
+    for (let j = 0; j <= n; j++) { const r = ar > 0 ? (n - j) % n : j % n, X = o[2 * r], Y = o[2 * r + 1];     // clockwise
+      P[v * 3] = b.x0 + X * 1e-6; P[v * 3 + 1] = b.y0 + Y * 1e-6; P[v * 3 + 2] = Math.max(0, b.ground[i]); E[v] = hgt; C[v * 4] = tone; C[v * 4 + 1] = tone - 3; C[v * 4 + 2] = tone - 10; C[v * 4 + 3] = 255; v++;
+      const px = X / ux * cv.width, py = Y / uy * cv.height; j ? q.lineTo(px, py) : q.moveTo(px, py); } });       // row 0 = south, as in the grids
+  start[keep.length] = v; q.fill("nonzero"); c.count = keep.length; c.P = P; c.base = Float64Array.from({ length: nv }, (_, i) => P[i * 3 + 2]); c.E = E; c.C = C; c.start = start;
+  const s1 = new OffscreenCanvas(cv.width >> 1, cv.height >> 1), z1 = s1.getContext("2d"); z1.imageSmoothingQuality = "high"; z1.drawImage(cv, 0, 0, s1.width, s1.height);
+  const s2 = new OffscreenCanvas(cv.width >> 2, cv.height >> 2), z2 = s2.getContext("2d"); z2.drawImage(s1, 0, 0, s2.width, s2.height);
+  z1.drawImage(s2, 0, 0, s1.width, s1.height); c.maskTex = canvasTex(s1); c.softTex = c.maskTex;
+  // coast cells for the spray
+  c.coast = []; for (let j = e; j < ny - e; j++) for (let i = e; i < nx - e; i++) { const p = j * nx + i; if (c.land[p]) continue; let ax = 0, ay = 0;
+    if (c.land[p + 1]) ax++; if (c.land[p - 1]) ax--; if (c.land[p + nx]) ay++; if (c.land[p - nx]) ay--; if (ax || ay) { const l = Math.hypot(ax, ay); c.coast.push([p, i, j, ax / l, ay / l, p + Math.sign(ax) + (ax ? 0 : Math.sign(ay) * nx)]); } }
+  c.mesh = gridMesh(nx - 2 * e, ny - 2 * e, (e + 0.5) / nx, (e + 0.5) / ny, 1 - (e + 0.5) / nx, 1 - (e + 0.5) / ny);
+  return cities[k] = c;
+}
+async function loadRun(k, id, tag) {
+  const key = k + id + tag; if (runs[key]) return runs[key];
+  const m = meta.flood[k][id + tag], dir = "flood/" + k + "/", [land, sea, pk] = await Promise.all([sheets(dir, m.land), sheets(dir, m.sea), channel3(dir + m.peak)]);
+  const c = cities[k], n = c.nx * c.ny, r = { key, m, land, sea, sw: m.sea.width, sh: m.sea.height, slr: SLRS[SLR_TAGS.indexOf(tag)] };
+  const cell = c.mx * c.my / n / 1e6;
+  r.area = land.map(f => { let s = 0; for (let i = 0; i < n; i++) if (f[i] >= 2) s++; return s * cell; });
+  // deepest water; land under the raised sea before the wave counts with its depth then
+  r.peak = new Float32Array(n); for (let i = 0; i < n; i++) r.peak[i] = Math.max(pk[0][i], land[0][i]) * 0.05; r.peakTex = floatTex(r.peak, c.nx, c.ny, "r32float");
+  // arrival, blurred, so that the front sweeps across cells between two frames
+  const ar = new Float32Array(n), B = pk[1]; for (let j = 0; j < c.ny; j++) for (let i = 0; i < c.nx; i++) { const p = j * c.nx + i; if (!B[p]) continue; let s = 0, w = 0;
+    for (let y = Math.max(0, j - 2); y <= Math.min(c.ny - 1, j + 2); y++) for (let x = Math.max(0, i - 2); x <= Math.min(c.nx - 1, i + 2); x++) { const v = B[y * c.nx + x]; if (v && Math.abs(v - B[p]) < 6) { s += v; w++; } } ar[p] = s / w * 2; }
+  r.arr = ar;
+  const cq = c.coast.map(e => Math.min(r.sh - 1, e[2] >> 2) * r.sw + Math.min(r.sw - 1, e[1] >> 2)); let top = 0;
+  for (let k = 1; k < sea.length; k++) { const v = cq.map(q => sea[k][q] && sea[k - 1][q] ? (sea[k][q] - sea[k - 1][q]) * 0.05 / m.step_min : 0).sort((a, b) => a - b); top = Math.max(top, v[Math.floor(v.length * 0.95)] || 0); }
+  r.gain = Math.max(1, Math.min(EFFECT_GAIN_MAX, 0.45 / Math.max(0.01, top)));
+  r.wet = 0; r.wetSlr = 0; for (const p of c.bcell) if (r.peak[p] >= 0.1) { r.wet++; if (land[0][p] >= 2) r.wetSlr++; }
+  let best = -1; r.spot = null; const e = EDGE_BAND + 8;
+  for (let j = e; j < c.ny - e; j += 2) for (let i = e; i < c.nx - e; i += 2) { let s = 0; for (let y = -4; y <= 4; y += 1) for (let x = -4; x <= 4; x += 1) { const p = (j + y) * c.nx + i + x, d = Math.min(2.5, pk[0][p] * 0.05); s += d * (0.02 + Math.min(1, c.dens[p])); } if (s > best) { best = s; r.spot = [i, j]; } }
+  if (best <= 0) r.spot = null;
+  const keys = Object.keys(runs); if (keys.length > 5) { runs[keys[0]].peakTex.destroy(); delete runs[keys[0]]; }
+  return runs[key] = r;
+}
+const curRun = () => S.view !== "ocean" && runs[S.view + scen() + SLR_TAGS[S.slr]];
+const qf = { a: null, b: null };
+let fieldKey = "", front = [];
+function updateCity() {
+  const c = cities[S.view], r = curRun(); if (!c || !r) return;
+  const key = r.key + S.t.toFixed(3); if (key === fieldKey) return; fieldKey = key;
+  const { nx, ny, G, land, field: F } = c, N = r.land.length, x = Math.max(0, Math.min(N - 1.001, (S.t - r.m.start_min) / r.m.step_min)), k = Math.floor(x), f = x - k, still = S.t <= r.m.start_min;
+  const A = r.land[k], B = r.land[k + 1], tk = r.m.start_min + k * r.m.step_min, ts = r.m.step_min, sw = r.sw, sh = r.sh, qa = r.sea[k], qb = r.sea[k + 1], n4 = sw * sh;
+  if (!qf.a || qf.a.length !== n4) { qf.a = new Float32Array(n4); qf.b = new Float32Array(n4); qf.w = new Uint8Array(n4); }
+  for (let i = 0; i < n4; i++) { const a = qa[i], b = qb[i]; qf.w[i] = a || b ? 1 : 0; const la = a ? (a - 128) * 0.05 : (b ? (b - 128) * 0.05 : 0), lb = b ? (b - 128) * 0.05 : la; qf.a[i] = la + (lb - la) * f; qf.b[i] = (lb - la) / ts; }
+  for (let j = 0; j < ny; j++) { const v = (j + 0.5) / 4 - 0.5, j0 = Math.max(0, Math.min(sh - 1, Math.floor(v))), j1 = Math.min(sh - 1, j0 + 1), fy = Math.max(0, Math.min(1, v - j0));
+    for (let i = 0; i < nx; i++) { const p = j * nx + i, o = p * 4, g = G[p]; let w, rate = 0;
+      if (land[p]) { const a = A[p] * 0.05, b = B[p] * 0.05; let d;
+        if (!a && b) { const t0 = Math.max(tk, Math.min(tk + ts * 0.85, r.arr[p] || tk)); d = b * Math.max(0, Math.min(1, (S.t - t0) / (tk + ts - t0))); }
+        else d = a + (b - a) * f;
+        w = d > 0.02 ? g + d : -99; rate = still ? 0 : (b - a) / ts; }
+      else { const u = (i + 0.5) / 4 - 0.5, i0 = Math.max(0, Math.min(sw - 1, Math.floor(u))), i1 = Math.min(sw - 1, i0 + 1), fx = Math.max(0, Math.min(1, u - i0));
+        const a = j0 * sw + i0, b = j0 * sw + i1, cc = j1 * sw + i0, d = j1 * sw + i1, wa = qf.w[a] * (1 - fx) * (1 - fy) + 1e-6, wb = qf.w[b] * fx * (1 - fy), wc = qf.w[cc] * (1 - fx) * fy, wd = qf.w[d] * fx * fy, ww = wa + wb + wc + wd;
+        w = (qf.a[a] * wa + qf.a[b] * wb + qf.a[cc] * wc + qf.a[d] * wd) / ww + r.slr; rate = still ? 0 : (qf.b[a] * wa + qf.b[b] * wb + qf.b[cc] * wc + qf.b[d] * wd) / ww; }
+      F[o] = w; F[o + 1] = g; F[o + 2] = rate; F[o + 3] = land[p]; } }
+  // dry cells: the surface dips just below the ground next to water, so the shoreline is a clean cut
+  front = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const p = j * nx + i, o = p * 4; if (F[o] > -90) continue; let s = 0, n = 0, rt = 0, dx = 0, dy = 0;
+    for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const X = i + a, Y = j + b; if ((!a && !b) || X < 0 || Y < 0 || X >= nx || Y >= ny) continue; const w = F[(Y * nx + X) * 4]; if (w > -50) { s += w; n++; rt += F[(Y * nx + X) * 4 + 2]; dx -= a; dy -= b; } }
+    F[o + 2] = n ? rt / n : 0; F[o] = -60 - (n ? 0 : 1); const g = G[p];
+    if (n) { F[o + 3] = 1; dryFix.push(o, Math.min(s / n, g - 0.12)); if (rt / n > 0.06 && i > EDGE_BAND && j > EDGE_BAND && i < nx - EDGE_BAND && j < ny - EDGE_BAND) { const l = Math.hypot(dx, dy) || 1; front.push([p, i, j, dx / l, dy / l, rt / n]); } } }
+  for (let i = 0; i < F.length; i += 4) if (F[i] < -50) F[i] = F[i + 1] - 0.4;
+  for (let i = 0; i < dryFix.length; i += 2) F[dryFix[i]] = dryFix[i + 1];
+  dryFix.length = 0;
+  c.fieldTex.writeData(F);
+}
+const dryFix = [];
+let cityLayers = {};
+function buildCity(k) {
+  const c = cities[k], id = k + S.exC; if (cityLayers.id === id) return cityLayers.list;
+  const L = Math.hypot(...SUN), sun = SUN.map(v => v / L).concat(0), size = [c.W, c.H, c.mx, c.my], common = { mesh: c.mesh, coordinateSystem: LL.LNGLAT_OFFSETS, coordinateOrigin: [c.g.west, c.g.south, 0] }, ex = S.exC;
+  for (let i = 0; i < c.base.length; i++) c.P[i * 3 + 2] = c.base[i] * ex;
+  const data = { length: c.count, startIndices: c.start, attributes: { getPolygon: { value: c.P, size: 3 }, getElevation: { value: c.E, size: 1 }, getFillColor: { value: c.C, size: 4, normalized: true } } };
+  cityLayers = { id, list: [
+    new FieldLayer({ id: "ground-" + id, ...common, vs: GROUND_VS, fs: GROUND_FS, mod: groundMod, params: OPAQUE, uniforms: () => ({ size, p: [ex, 0, realT, 0], sun, ground_tex: c.groundTex, soft_tex: c.softTex }) }),
+    new deck.SolidPolygonLayer({ id: "buildings-" + id, data, _normalize: false, _windingOrder: "CW", extruded: true, material: { ambient: 0.5, diffuse: 0.55, shininess: 10, specularColor: [14, 14, 14] } }),
+    new FieldLayer({ id: "water-" + id, ...common, shadowEnabled: false, vs: WATER_VS, fs: WATER_FS, mod: waterMod, params: OPAQUE, uniforms: () => { const r = curRun(); return r ? { size, p: [ex, 0, realT, 0], q: [S.wMax ? 1 : 0, r.slr, r.gain, 0], sun,
+      field_tex: c.fieldTex, soft_tex: c.softTex, peak_tex: r.peakTex, ground_tex: c.groundTex } : null; } })] };
+  return cityLayers.list;
+}
+
+// ---------- spray ----------
+const sp = { n: 0, pos: new Float32Array(SPRAY_MAX * 3), vel: new Float32Array(SPRAY_MAX * 3), age: new Float32Array(SPRAY_MAX), life: new Float32Array(SPRAY_MAX), size: new Float32Array(SPRAY_MAX), rad: new Float32Array(SPRAY_MAX), mist: new Uint8Array(SPRAY_MAX), col: new Uint8Array(SPRAY_MAX * 4), carry: 0 };
+function emitters() {
+  const c = cities[S.view], F = c.field, gain = curRun().gain, out = []; let tot = 0; const add = (e, w) => { tot += w; out.push([tot, e]); };
+  const vp = deckgl.getViewports()[0], near = vp && vp.zoom > 13.5, ci = (vp.longitude - c.g.west) / c.W * c.nx, cj = (vp.latitude - c.g.south) / c.H * c.ny, R = near ? 1.1 * innerWidth * 156543 * Math.cos(vp.latitude * Math.PI / 180) / 2 ** (vp.zoom + 1) / 30 : 1e9;   // close up: only what is in view
+  const seen = e => !near || Math.hypot(e[1] - ci, e[2] - cj) < R;
+  for (const e of c.coast) { const o = e[0] * 4, r = F[o + 2] * gain; if (r > 0.04 && F[e[5] * 4] - F[e[5] * 4 + 1] < 0.5 && seen(e)) add(e, Math.min(1.5, r * 3)); }
+  for (const e of front) if (seen(e)) add(e, Math.min(1.2, e[5] * gain * 1.2));
+  return { out, tot, full: near ? 10 : 25 };
+}
+let em = null, emKey = "";
+function stepSpray(dt) {
+  const c = cities[S.view]; if (!c || !curRun()) { sp.n = 0; return; }
+  if (S.playing && !S.wMax) {
+    const key = fieldKey.slice(0, -2); if (key !== emKey) { emKey = key; em = emitters(); }
+    sp.carry += em && em.tot ? Math.min(1, em.tot / em.full) * SPRAY_PER_S * dt : 0;
+    const mpp = 156543 * Math.cos(viewState.latitude * Math.PI / 180) / 2 ** (viewState.zoom + 1), big = Math.max(1, Math.min(6, mpp / 1.1)), hi2 = Math.sqrt(big);       // seen from afar, drops are drawn bigger and higher
+    const cx = c.mx / c.nx, cy = c.my / c.ny;
+    while (sp.carry >= 1 && sp.n < SPRAY_MAX) { sp.carry--; const x = Math.random() * em.tot; let lo = 0, hi = em.out.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; em.out[m][0] < x ? lo = m + 1 : hi = m; }
+      const [p, i, j, ax, ay] = em.out[lo][1], k = sp.n++, mist = Math.random() < 0.25, along = (Math.random() - 0.5) * 30, pow = 0.5 + Math.random();
+      sp.pos[k * 3] = (i + 0.5) * cx + ax * 11 - ay * along; sp.pos[k * 3 + 1] = (j + 0.5) * cy + ay * 11 + ax * along; sp.pos[k * 3 + 2] = Math.max(c.field[p * 4], c.G[p]) * S.exC + 0.2;
+      const up = hi2 * (mist ? 4 + 3 * pow : 5 + 6 * pow), fw = (1.5 + 3 * Math.random()) * hi2;
+      sp.vel[k * 3] = ax * fw + (Math.random() - 0.5) * 2.4; sp.vel[k * 3 + 1] = ay * fw + (Math.random() - 0.5) * 2.4; sp.vel[k * 3 + 2] = up; sp.age[k] = 0; sp.life[k] = up / 9.8 * 2 + (mist ? 0.7 : 0.05); sp.size[k] = big * (mist ? 2.8 + 2.8 * Math.random() : 0.55 + 0.75 * Math.random()); sp.mist[k] = mist ? 1 : 0; }
+    sp.carry = Math.min(sp.carry, 60);
+  }
+  if (S.playing || sp.n) for (let k = 0; k < sp.n; k++) { sp.age[k] += dt;
+    if (sp.age[k] > sp.life[k]) { const l = --sp.n; for (const a of [sp.pos, sp.vel]) for (let q = 0; q < 3; q++) a[k * 3 + q] = a[l * 3 + q]; for (const a of [sp.age, sp.life, sp.size, sp.mist]) a[k] = a[l]; k--; continue; }
+    sp.vel[k * 3 + 2] -= 9.8 * dt; for (let q = 0; q < 3; q++) sp.pos[k * 3 + q] += sp.vel[k * 3 + q] * dt;
+    const u = sp.age[k] / sp.life[k], mist = sp.mist[k]; sp.rad[k] = sp.size[k] * (mist ? 0.6 + 1.2 * u : 1); sp.col[k * 4] = sp.col[k * 4 + 1] = sp.col[k * 4 + 2] = 252; sp.col[k * 4 + 3] = (mist ? 120 : 250) * (1 - u * u); }
+}
+const softDrop = new (class SoftDrop extends deck.LayerExtension { static componentName = "SoftDrop"; static extensionName = "SoftDrop"; getShaders() { return { inject: { "fs:DECKGL_FILTER_COLOR": "color.a *= smoothstep(1.0, 0.15, length(geometry.uv));" } }; } })();
+function sprayLayer() {
+  const c = cities[S.view];
+  return new deck.ScatterplotLayer({ id: "spray", data: { length: sp.n, attributes: { getPosition: { value: sp.pos, size: 3 }, getRadius: { value: sp.rad, size: 1 }, getFillColor: { value: sp.col, size: 4, normalized: true } } }, coordinateSystem: LL.METER_OFFSETS,
+    coordinateOrigin: [c.g.west, c.g.south, 0], billboard: true, radiusMinPixels: 1.1, shadowEnabled: false, extensions: [softDrop], parameters: { depthWriteEnabled: false } });
+}
+
+// ---------- scene ----------
+const deckgl = new deck.Deck({ parent: $("map"), views: new deck.MapView({ id: "map", controller: { inertia: true }, farZMultiplier: 3 }), viewState, layers: [], useDevicePixels: Math.min(devicePixelRatio || 1, 2),
+  onDeviceInitialized: d => { device = d; }, onViewStateChange: e => { viewState = e.viewState; deckgl.setProps({ viewState }); }, onError: e => console.warn(e.message) });
+function room() { const l = $("left").getBoundingClientRect(), r = $("right").getBoundingClientRect(), wide = innerWidth > 900; return { left: wide ? l.right + 14 : 14, right: wide ? innerWidth - r.left + 14 : 14, top: wide ? 40 : innerHeight * 0.4, bottom: 110 }; }
+function fit(b, pitch, bearing, dz = 0) {
+  const p = room(), vp = new deck.WebMercatorViewport({ width: innerWidth, height: innerHeight }), f = vp.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: p });
+  // keep the middle of the area in the middle of the free space after tilting
+  const v2 = new deck.WebMercatorViewport({ width: innerWidth, height: innerHeight, longitude: (b[0] + b[2]) / 2, latitude: (b[1] + b[3]) / 2, zoom: f.zoom + dz, pitch, bearing });
+  const cx = p.left + (innerWidth - p.left - p.right) / 2, cy = p.top + (innerHeight - p.top - p.bottom) / 2, at = v2.unproject([innerWidth - cx, innerHeight - cy]);
+  return { longitude: at[0], latitude: at[1], zoom: f.zoom + dz, pitch, bearing, maxPitch: 78, minZoom: 3, maxZoom: 19 };
+}
+function fly(v, ms = 2200) { viewState = Object.assign({}, v, ms ? { transitionDuration: ms, transitionInterpolator: new deck.FlyToInterpolator() } : { transitionDuration: 0 }); deckgl.setProps({ viewState }); }
+function oceanView() { return fit([106.5, 6.5, 124, 23.5], 50, 0, 0.2); }
+function cityView(k) { const g = meta.city[k].grid; return fit([g.west, g.south, g.east, g.north], 52, { macau: -24, hongkong: 0, danang: -35, hoian: 0 }[k], { macau: 0.55, hongkong: 0.15, danang: 0.5, hoian: 0.15 }[k]); }
+function spotView() { const r = curRun(), c = cities[S.view]; if (!r || !r.spot) return null; const lon = c.g.west + r.spot[0] / c.nx * c.W, lat = c.g.south + r.spot[1] / c.ny * c.H;
+  const v = fit([lon - 0.004, lat - 0.003, lon + 0.004, lat + 0.003], 62, viewState.bearing || 0, 0.75); return v; }
+// just before the water rises fastest around the most flooded streets
+function surgeAt() { const r = curRun(), c = cities[S.view], [i, j] = r.spot, s = r.land.map(f => { let a = 0; for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) a += f[(j + y) * c.nx + i + x]; return a; });
+  let b = 0, m = -1; for (let k = 2; k < s.length; k++) if (s[k] - s[k - 2] > m) { m = s[k] - s[k - 2]; b = k; } return Math.max(r.m.start_min, r.m.start_min + (b - 4) * r.m.step_min); }
+let light = null;
+function lights() {
+  const want = S.view === "ocean" ? "o" : "c"; if (light === want) return; light = want;
+  let effects = []; if (want === "c") { const e = new deck.LightingEffect({ ambient: new deck.AmbientLight({ color: [255, 255, 255], intensity: 0.95 }), sun: new deck.DirectionalLight({ color: [255, 247, 232], intensity: 1.5, direction: SUN.map(v => -v), _shadow: true }) }); e.shadowColor = [0.12, 0.18, 0.25, 0.42]; effects = [e]; }
+  deckgl.setProps({ effects, parameters: { clearColor: (want === "o" ? SKY_OCEAN : SKY_CITY).map(v => v / 255).concat(1) } }); document.body.style.background = "rgb(" + (want === "o" ? SKY_OCEAN : SKY_CITY) + ")";
+}
+
+// ---------- labels (HTML, over the map) ----------
+let labs = [];
+function makeLabels() {
+  $("labels").textContent = ""; labs = []; const add = (cls, html, pos, off = null, tag = "div") => { const d = document.createElement(tag); d.className = "lab " + cls; d.innerHTML = html; $("labels").append(d); const l = { d, pos, off, w: d.offsetWidth, h: d.offsetHeight }; labs.push(l); return l; };
+  if (S.view === "ocean") { for (const [n, x, y, c] of OCEAN_NAMES) add(c || "", n, [x, y, 0]);
+    const t = omap.trench[30]; add("quake", "Manila Trench", [t[0] - 0.4, t[1] - 0.2, 0], [-92, -6]);
+    for (const k in CITIES) { const l = add("city", "", CITIES[k].at.concat(0), CITIES[k].off, "button"); l.city = k; l.d.onclick = () => setView(k); } labKey = ""; }
+  else for (const [n, x, y, c] of CITY_NAMES[S.view]) add(c || "", n, [x, y, 25]);
+}
+let labKey = "";
+function placeLabels() {
+  const vp = new deck.WebMercatorViewport(Object.assign({ width: innerWidth, height: innerHeight }, viewState)), pan = ["left", "right", "bar"].map(i => $(i).getBoundingClientRect());
+  const real = deckgl.getViewports()[0] || vp, boxes = [];
+  for (const l of labs) { if (l.city) { const g = gauge(CITIES[l.city].gauge), hit = S.started && S.t >= arr(g), txt = "<b>" + CITIES[l.city].name + "</b><span>" + (hit ? fmt(g.highest_wave_m) + " m offshore, see it land" : arr(g) === Infinity ? "no clear wave" : S.started ? "wave in " + hm(arr(g) - S.t) : "wave not started") + "</span>";
+      if (l.txt !== txt) { l.txt = txt; l.d.innerHTML = txt; l.d.classList.toggle("hit", hit); l.w = l.d.offsetWidth; l.h = l.d.offsetHeight; } }
+    const [x, y] = real.project(l.pos); let X = l.off ? x + l.off[0] : x - l.w / 2, Y = l.off ? y + l.off[1] : y - l.h / 2; const out = X < 4 || Y < 0 || X + l.w > innerWidth || Y > innerHeight || pan.some(b => X < b.right && X + l.w > b.left && Y < b.bottom && Y + l.h > b.top) || boxes.some(b => X < b[2] && X + l.w > b[0] && Y < b[3] && Y + l.h > b[1]);
+    l.d.style.visibility = out && !l.city ? "hidden" : "visible"; if (!out || l.city) boxes.push([X, Y, X + l.w, Y + l.h]);
+    l.d.style.transform = "translate(" + Math.round(X) + "px," + Math.round(Y) + "px)"; }
+}
+
+// ---------- north dial ----------
+const FACING = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]; let dialKey = null;
+function dial() { const b = ((viewState.bearing || 0) % 360 + 360) % 360, key = Math.round(b * 2); if (key === dialKey) return; dialKey = key;
+  $("needle").setAttribute("transform", "rotate(" + -b + ")"); [...$("nesw").children].forEach((t, i) => { const a = (i * 90 - b) * Math.PI / 180; t.setAttribute("x", 23.5 * Math.sin(a)); t.setAttribute("y", -23.5 * Math.cos(a)); });
+  const f = FACING[Math.round(b / 45) % 8]; $("facing").textContent = "facing " + f; $("north").setAttribute("aria-label", "The view is facing " + f + ". Click to face north."); }
+$("north").onclick = () => { viewState = Object.assign({}, viewState, { bearing: 0, transitionDuration: 700, transitionInterpolator: new deck.LinearInterpolator(["bearing"]) }); deckgl.setProps({ viewState }); };
+
+// ---------- panels ----------
+const gauge = n => meta.gauges.find(g => g.scenario === scen() && g.place === n);
+const arr = g => g.arrival_h === null ? Infinity : g.arrival_h * 60;      // small earthquakes: some places never see 5 cm
+const row = (k, s, i) => meta.floodtable.find(r => r.window === k && r.scenario === s && r.slr_m === SLRS[i]);
+function fillControls() {
+  $("mwOut").textContent = MAG_LABEL[S.mw]; $("whereOut").textContent = S.mw === 3 ? "whole trench" : PARTS[S.where]; $("where").disabled = S.mw === 3; $("slrOut").textContent = S.slr ? SLR_LABEL[S.slr] : "today's sea";
+  const s = scenMeta(); $("rupture").textContent = S.mw === 3 ? "A 9.0 breaks all " + Math.round(s.length_km) + " km modelled here, so there is no choice of place." : "Breaks " + Math.round(s.length_km) + " km of the trench, with " + fmt(s.slip_m) + " m of slip.";
+  $("slrHint").textContent = S.view === "ocean" ? "Hardly changes the wave at sea. Pick a city to see what it does on land." : "";
+  $("go").textContent = S.view === "ocean" ? (S.started ? "Restart the earthquake" : "Start the earthquake") : "Play the wave again";
+  document.querySelectorAll("#views button").forEach(b => b.classList.toggle("on", b.dataset.v === S.view));
+}
+function fillResults() {
+  if (S.view === "ocean") {
+    const list = meta.gauges.filter(g => g.scenario === scen()).sort((a, b) => arr(a) - arr(b) || 0);
+    $("gauges").innerHTML = ""; for (const g of list) { const tr = document.createElement("tr"), k = Object.keys(CITIES).find(c => CITIES[c].gauge === g.place); tr.dataset.t = arr(g);
+      tr.innerHTML = "<td>" + (k ? "<button>" + g.place + "</button>" : g.place) + "</td><td>" + (g.arrival_h === null ? "under 5 cm" : hm(arr(g))) + "</td><td>" + fmt(g.highest_wave_m) + " m</td>"; if (k) tr.querySelector("button").onclick = () => setView(k); $("gauges").append(tr); }
+    $("oRamp").style.background = S.oMax ? "linear-gradient(90deg,#17405c,#1f8594 33%,#f2c75c 66%,#cc381a)" : "linear-gradient(90deg,#050f29,#0e405c 48%,#0e405c 52%,#9eede6)";
+    $("oRl").innerHTML = S.oMax ? "<span>0 m</span><span>0.75 m</span><span>3 m or more</span>" : "<span>sea pulled down</span><span>pushed up</span>"; return; }
+  const k = S.view, r = row(k, scen(), S.slr), R = curRun(), c = cities[k], m = meta.city[k]; if (!r) return;
+  $("cName").textContent = CITIES[k].name; $("cKey").textContent = fmt(r.flooded_km2, r.flooded_km2 < 10 ? 2 : 1) + " km² flooded";
+  $("cKeyNote").textContent = "by the wave, " + (r.flooded_pct < 0.1 ? "less than 0.1" : fmt(r.flooded_pct)) + "% of the land in this window";
+  const line = (a, b) => "<tr><td>" + a + "</td><td>" + b + "</td></tr>";
+  $("cTab").innerHTML = line("First water on land", r.first_flood_h ? hm(r.first_flood_h * 60) : "none") + line("Deepest on land", r.max_depth_m ? fmt(r.max_depth_m) + " m" : "none") + line("Highest sea nearby", fmt(r.max_sea_m) + " m") +
+    (R ? line("Building shapes reached", R.wet.toLocaleString("en")) : "");
+  const rows = SLRS.map((_, i) => row(k, scen(), i)), mx = Math.max(0.05, ...rows.map(q => q.flooded_km2 + q.slr_sea_km2));
+  $("cBars").innerHTML = rows.map((q, i) => { const cur = i === S.slr ? " cur" : ""; return "<span class='" + cur + "'>" + SLR_LABEL[i] + "</span><span class='b'>" + (q.slr_sea_km2 > 0 ? "<i style='width:" + q.slr_sea_km2 / mx * 100 + "%;background:#8f7fc4'></i>" : "") + "<i style='width:" + Math.max(0.6, q.flooded_km2 / mx * 100) + "%;background:#1d63b8'></i></span><span class='n" + cur + "'>" + fmt(q.flooded_km2 + q.slr_sea_km2, q.flooded_km2 + q.slr_sea_km2 < 10 ? 2 : 1) + "</span>"; }).join("");
+  const a = rows[0], b = rows[S.slr || 2], x = b.flooded_km2 / a.flooded_km2, lab = SLR_LABEL[S.slr || 2];
+  $("cSay").textContent = a.flooded_km2 >= 0.05 ? "At " + lab + " the same earthquake floods " + (x >= 1.15 ? fmt(x) + " times as much land as today" : "about as much land as today") + (b.slr_sea_km2 > 1 ? ", and the sea already covers " + fmt(b.slr_sea_km2) + " km² before it." : ".")
+    : b.flooded_km2 + b.slr_sea_km2 < 0.05 ? "This earthquake is too small to flood much here at any of these sea levels." : "At today's sea level this earthquake floods almost nothing here. At " + lab + ", " + fmt(b.flooded_km2, 2) + " km².";
+  const e = m.est_counts, mapped = e["0"] + e["1"], pct = 100 * mapped / m.count;
+  $("cNote").textContent = (pct < 1 ? "More than 99% of the building heights are estimates: only " + mapped.toLocaleString("en") + " of " + m.count.toLocaleString("en") + " shapes have a mapped height or number of floors."
+    : Math.round(pct) + "% of the building shapes have a mapped height or number of floors; the rest are estimates.") + " Neighbouring small houses are often merged into one shape. Hills are cut off at 30 m.";
+}
+function graph() {
+  const cv = $("graph"), d = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+  const g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); const [t0, t1] = span(), pad = 8, X = t => pad + (t - t0) / (t1 - t0) * (w - 2 * pad); g.font = "11px 'Segoe UI', sans-serif"; g.textBaseline = "alphabetic";
+  const stepH = t1 - t0 > 300 ? 60 : 30; for (let t = Math.ceil(t0 / stepH) * stepH; t <= t1; t += stepH) { g.fillStyle = "#c3d0d4"; g.fillRect(X(t), h - 5, 1, 5); }
+  if (S.view === "ocean") { let last = 0, lx = 0; const names = []; for (const c of Object.keys(CITIES).map(k => [CITIES[k].name, arr(gauge(CITIES[k].gauge))]).filter(c => c[1] < T_END).sort((a, b) => a[1] - b[1])) { const x = X(c[1]); g.fillStyle = S.started && S.t >= c[1] ? "#c8431f" : "#51676f"; g.fillRect(x - 1, h - 12, 2, 12); names.push(c[0]); if (!last) last = x; lx = x; }
+    if (names.length) { const txt = "wave arrives: " + names.join(", "); g.fillStyle = "#51676f"; const wd = g.measureText(txt).width; g.fillText(txt, Math.min(last, w - wd - 4), 11); } }
+  else { const r = curRun(); if (r) { const mx = Math.max(0.05, ...r.area); g.beginPath(); g.moveTo(X(t0), h); let y = 0; for (let k = 0; k < r.area.length; k++) { const t = r.m.start_min + k * r.m.step_min; if (t < t0) { y = r.area[k]; continue; } if (g.currentStart === undefined && k) g.lineTo(X(t), h - r.area[k] / mx * (h - 14)); } g.lineTo(X(t1), h); g.closePath(); g.fillStyle = "#8db4e2"; g.fill();
+      g.fillStyle = "#51676f"; g.fillText("land under water over time, up to " + fmt(mx, mx < 10 ? 2 : 1) + " km²", pad, 10); } }
+  g.fillStyle = "#10262f"; g.fillRect(X(S.t) - 1, 0, 2, h);
+}
+function span() { if (S.view === "ocean") return [0, T_END]; const r = curRun(); return r ? [Math.max(0, Math.floor(openAt() / 10) * 10 - 10), T_END] : [120, T_END]; }
+function openAt() { const r = row(S.view, scen(), S.slr), g = gauge(CITIES[S.view].gauge); return (r.first_flood_h ? r.first_flood_h * 60 : Math.min(arr(g), 300)) - CITY_LEAD_MIN; }
+function say() {
+  if (S.view === "ocean") {
+    if (!S.started) return "The orange line is the part of the trench that will break. Press start.";
+    const done = Object.keys(CITIES).map(k => [CITIES[k].name, gauge(CITIES[k].gauge)]).filter(q => S.t >= arr(q[1])).sort((a, b) => arr(b[1]) - arr(a[1]));
+    if (S.t < 12) return "The sea floor jumps, and lifts the sea with it.";
+    if (done.length) return "The wave has reached " + done.map(d => d[0]).reverse().join(", ") + ". Click a city to see it land.";
+    return S.t < 75 ? "Over the deep basin the wave runs at about 700 km/h, close to the speed of an airliner." : "On the shallow shelf the wave slows down, bunches up and grows."; }
+  const r = curRun(); if (!r) return ""; const x = Math.max(0, Math.min(r.area.length - 1, Math.round((S.t - r.m.start_min) / r.m.step_min))); return CITIES[S.view].name + ": " + fmt(r.area[x], 2) + " km² of land under water now" + (S.slr ? ", " + fmt(r.area[0], 2) + " km² of it before the wave." : ".") + " Foam and spray are drawn for effect.";
+}
+let panelKey = "";
+function updatePanel() {
+  const key = [S.t.toFixed(1), S.view, scen(), S.slr, S.started, S.playing, innerWidth, !!curRun()].join(); if (key === panelKey) return; panelKey = key;
+  $("clock").textContent = hm(S.t); const [a, b] = span(); $("time").min = a; $("time").max = b; $("time").value = S.t; $("play").textContent = S.playing ? "Pause" : "Play"; const s = say(); if ($("say").textContent !== s) $("say").textContent = s;
+  if (S.view === "ocean") for (const tr of $("gauges").children) tr.classList.toggle("later", !(S.started && S.t >= +tr.dataset.t)); graph();
+}
+function selects() { const f = (id, list, v) => { $(id).innerHTML = list.map(([a, b]) => "<option value='" + a + "'" + (a === v ? " selected" : "") + ">" + b + "</option>").join(""); }; const o = S.view === "ocean"; f("speed", o ? OCEAN_SPEEDS : CITY_SPEEDS, o ? S.spO : S.spC); f("exag", o ? OCEAN_EXAG : CITY_EXAG, o ? S.exO : S.exC); }
+
+// ---------- what happens when something is chosen ----------
+const busy = t => { $("busy").style.display = t ? "block" : "none"; if (t) $("busy").textContent = t; };
+async function refresh(why) {
+  const my = ++seq; fillControls();
+  try {
+    if (S.view === "ocean") { if (!ocean[scen()]) busy("Loading the sea"); await loadOcean(scen()); }
+    else { const k = S.view, id = scen(), tag = SLR_TAGS[S.slr]; if (!cities[k]) busy("Loading " + CITIES[k].name); else if (!runs[k + id + tag]) busy("Loading the flood"); await loadCity(k); if (my !== seq) return false; await loadRun(k, id, tag); }
+  } catch (e) { if (my === seq) busy("Could not load " + e.message); console.error(e); return false; }
+  if (my !== seq) return false;
+  busy(""); fillControls(); fillResults(); return true;
+}
+async function setView(k) {
+  if (k === S.view) return; const from = S.view; S.view = k; S.playing = false; sp.n = 0; S.wMax = false; fieldKey = ""; $("wNow").classList.add("on"); $("wMax").classList.remove("on");
+  if (!(await refresh())) { return; }
+  document.body.classList.toggle("incity", k !== "ocean"); selects(); fillResults(); makeLabels(); light = null; buildOcean(); cityLayers = {};      // deck.gl cannot reuse layers it has taken down
+  if (k !== "ocean") { S.started = true; S.t = openAt(); fly(cityView(k), 0); S.playing = true; } else { fly(oceanView(), 0); S.playing = false; }
+  fillControls();
+}
+async function change() { const wasCity = S.view !== "ocean"; if (!wasCity) { S.started = false; S.playing = false; S.t = 0; } if (await refresh() && wasCity) { S.t = Math.max(span()[0], S.t); } }
+$("mw").oninput = e => { S.mw = +e.target.value; change(); }; $("where").oninput = e => { S.where = +e.target.value; change(); };
+$("slr").oninput = e => { S.slr = +e.target.value; if (S.view === "ocean") { fillControls(); } else change(); };
+$("go").onclick = async () => { if (!(await refresh())) return; S.started = true; S.t = S.view === "ocean" ? 0 : openAt(); sp.n = 0; if (S.wMax) $("wNow").click(); if (S.oMax) $("oWave").click(); S.playing = true; fillControls(); };
+$("play").onclick = () => { if (!S.started) return $("go").click(); if (S.t >= T_END) S.t = span()[0]; S.playing = !S.playing; };
+$("time").oninput = e => { S.started = true; S.t = +e.target.value; fillControls(); };
+$("speed").onchange = e => { S[S.view === "ocean" ? "spO" : "spC"] = +e.target.value; }; $("exag").onchange = e => { S[S.view === "ocean" ? "exO" : "exC"] = +e.target.value; sp.n = 0; };
+document.querySelectorAll("#views button").forEach(b => b.onclick = () => setView(b.dataset.v));
+const two = (a, b, set) => { $(a).onclick = () => { set(false); $(a).classList.add("on"); $(b).classList.remove("on"); fillResults(); }; $(b).onclick = () => { set(true); $(b).classList.add("on"); $(a).classList.remove("on"); fillResults(); }; };
+two("oWave", "oMax", v => S.oMax = v); two("wNow", "wMax", v => { S.wMax = v; });
+$("camAll").onclick = () => fly(cityView(S.view), 1600); $("camClose").onclick = () => { const v = spotView(); if (!v) { $("say").textContent = "This earthquake floods no streets here."; return; }
+  S.t = surgeAt(); S.spC = 0.5; S.playing = true; sp.n = 0; selects(); fly(v, 2000); };
+$("how").onclick = () => $("howBox").showModal(); $("howClose").onclick = () => $("howBox").close(); $("enter").onclick = () => $("intro").close();
+addEventListener("resize", () => { panelKey = ""; });
+
+// ---------- loop ----------
+let last = performance.now(), errs = 0;
+function frame(dt) {
+  if (!oceanLayers) return; realT = (realT + dt) % 1000;
+  if (S.playing) { S.t += dt * (S.view === "ocean" ? S.spO : S.spC); if (S.t >= T_END) { S.t = T_END; S.playing = false; } }
+  lights(); let list;
+  if (S.view === "ocean" || !cities[S.view] || !curRun()) { if (S.view === "ocean") updateOcean(); list = S.view === "ocean" ? [...oceanLayers.slice(0, 2), oceanLayers[2], ...trenchLayers()] : (cityLayers.list && cityLayers.id === S.view + S.exC ? cityLayers.list : deckgl.props.layers); }
+  else { updateCity(); stepSpray(dt); list = [...buildCity(S.view), sprayLayer()]; }
+  deckgl.setProps({ layers: list }); deckgl.redraw("animation"); placeLabels(); dial(); updatePanel();
+}
+let auto = !new URLSearchParams(location.search).has("still");
+function tick(now) { const dt = Math.min(0.1, (now - last) / 1000); last = now; if (auto) { try { frame(dt); errs = 0; } catch (e) { if (errs++ < 3) console.error(e); } } requestAnimationFrame(tick); }
+async function start() {
+  [meta, omap] = await Promise.all([getJSON("meta.json"), getJSON("ocean/map.json")]);
+  const { e0, emax } = meta.ocean.scale; for (let q = 1; q < 256; q++) { const v = (q - 128) / 127; LUT[q] = Math.sign(v) * e0 * Math.expm1(Math.abs(v) * Math.log1p(emax / e0)); }
+  while (!device) await new Promise(r => setTimeout(r, 20));
+  const r = await terrarium("ocean/" + omap.relief); relief = { tex: floatTex(r.a, r.w, r.h, "r32float") };
+  const m0 = meta.ocean.scenarios.mw90.sea, fr = (await sheets("ocean/", m0))[0]; relief.landCells = landRings(Array.from(fr, v => v === 0), m0.width, m0.height, 5);
+  const ch = meta.city, all = k => ch[k].est_counts["0"] + ch[k].est_counts["1"];
+  $("howHeights").textContent = "In Da Nang more than 99% of the building heights are estimates: only " + all("danang") + " of " + ch.danang.count.toLocaleString("en") + " building shapes have a mapped height or number of floors, and in Hoi An only " + all("hoian") + ". The others come from a satellite-based height grid with cells of about 100 m, so single towers look too low. In Hong Kong and Macau about half are mapped.";
+  $("credits").textContent = meta.credits.join(". ") + ".";
+  buildOcean(); await refresh(); selects(); makeLabels(); fly(oceanView(), 0); $("intro").showModal();
+}
+start().catch(e => { busy("Could not load the data: " + e.message); console.error(e); });
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
